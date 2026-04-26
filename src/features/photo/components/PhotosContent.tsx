@@ -1,0 +1,88 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { deletePhoto } from "@/features/photo/server/photo-actions";
+import { toast } from "sonner";
+
+type Photo = {
+  id: string; caption: string | null; imageUrl: string; thumbnailUrl: string | null; visibility: string; location: string | null; createdAt: Date;
+  _count: { likes: number; comments: number };
+};
+
+const visibilityLabels: Record<string, string> = { public: "公開", followers: "フォロワー", private: "非公開" };
+
+export function PhotosContent({ photos }: { photos: Photo[] }) {
+  const router = useRouter();
+  const [filter, setFilter] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const filtered = photos.filter((p) => {
+    if (!filter) return true;
+    const q = filter.toLowerCase();
+    return p.caption?.toLowerCase().includes(q) || p.location?.toLowerCase().includes(q);
+  });
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    const result = await deletePhoto(deleteTarget);
+    setIsDeleting(false); setDeleteTarget(null);
+    if (result.success) { toast.success("写真を削除しました"); router.refresh(); }
+    else { toast.error(result.error); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">マイ写真</h1>
+        <p className="text-sm text-muted-foreground">{photos.length}枚</p>
+      </div>
+
+      <Input placeholder="キャプション、場所で検索..." value={filter} onChange={(e) => setFilter(e.target.value)} />
+
+      {filtered.length === 0 ? (
+        <Card><CardContent className="pt-6 text-center text-muted-foreground">{filter ? "検索結果がありません" : "写真がまだありません"}</CardContent></Card>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {filtered.map((p) => (
+            <div key={p.id} className="relative group">
+              <div className="aspect-square rounded-lg overflow-hidden bg-muted">
+                <img src={p.thumbnailUrl || p.imageUrl} alt={p.caption || ""} className="w-full h-full object-cover" />
+              </div>
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors rounded-lg flex flex-col justify-between p-2 opacity-0 group-hover:opacity-100">
+                <div className="flex justify-end">
+                  <Button size="sm" variant="destructive" className="h-6 px-2 text-xs" onClick={() => setDeleteTarget(p.id)}>削除</Button>
+                </div>
+                <div className="text-white text-xs">
+                  {p.caption && <p className="truncate">{p.caption}</p>}
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span>♥ {p._count.likes}</span>
+                    <span>💬 {p._count.comments}</span>
+                    <span>{visibilityLabels[p.visibility]}</span>
+                  </div>
+                  {p.location && <p className="truncate mt-0.5">📍 {p.location}</p>}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>写真を削除</DialogTitle><DialogDescription>この写真を削除しますか？この操作は取り消せません。</DialogDescription></DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>キャンセル</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>{isDeleting ? "削除中..." : "削除"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
