@@ -7,6 +7,11 @@ const optionalString = (inner: z.ZodString) =>
     (v) => (typeof v === "string" && v.length === 0 ? undefined : v),
     inner.optional(),
   );
+const optionalUrl = () =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.length === 0 ? undefined : v),
+    z.url().optional(),
+  );
 const optionalEmail = () =>
   z.preprocess(
     (v) => (typeof v === "string" && v.length === 0 ? undefined : v),
@@ -41,6 +46,8 @@ const EnvSchema = z
 
     MAX_FILE_SIZE: z.string().default("10"),
     UPLOAD_DIR: z.string().default("./public/uploads"),
+
+    NEXT_PUBLIC_APP_URL: optionalUrl(),
   })
   .superRefine((v, ctx) => {
     const pairs: Array<[string, Array<string | undefined>]> = [

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_JP } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/common/Providers";
@@ -6,6 +6,10 @@ import { AppShell } from "@/components/common/AppShell";
 import { CookieConsent } from "@/components/common/CookieConsent";
 import { Toaster } from "sonner";
 import { getLocale } from "@/lib/i18n/server";
+import { env } from "@/lib/config/env";
+
+const APP_URL = env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const SITE_NAME = "next-app-photohub";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,8 +30,31 @@ const notoSansJp = Noto_Sans_JP({
   preload: false,
 });
 export const metadata: Metadata = {
-  title: "PhotoHub",
+  metadataBase: new URL(APP_URL),
+  title: { default: "PhotoHub", template: `%s | ${SITE_NAME}` },
   description: "写真共有アプリケーション",
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    url: APP_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
+  alternates: { canonical: "/" },
+  robots: process.env.VERCEL_ENV === "production"
+    ? { index: true, follow: true }
+    : { index: false, follow: false },
+  icons: { icon: "/icon", apple: "/apple-icon" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
 };
 
 export default async function RootLayout({
