@@ -15,7 +15,7 @@ type NestedKeyOf<T> = T extends object
 export function useTranslations() {
   const { t: translations } = useLocaleContext();
 
-  const t = (key: NestedKeyOf<typeof translations>): string => {
+  const t = (key: NestedKeyOf<typeof translations>, params?: Record<string, string>): string => {
     const keys = key.split(".");
     let value: any = translations;
 
@@ -23,11 +23,19 @@ export function useTranslations() {
       if (value && typeof value === "object" && k in value) {
         value = value[k];
       } else {
-        return key; // Return key if path not found
+        return key;
       }
     }
 
-    return typeof value === "string" ? value : key;
+    let result = typeof value === "string" ? value : key;
+
+    if (params) {
+      for (const [paramKey, paramValue] of Object.entries(params)) {
+        result = result.replace(`{${paramKey}}`, paramValue);
+      }
+    }
+
+    return result;
   };
 
   return { t };

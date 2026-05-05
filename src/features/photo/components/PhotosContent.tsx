@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { deletePhoto } from "@/features/photo/server/photo-actions";
+import { PhotoDetailModal } from "@/features/photo/components/PhotoDetailModal";
 import { toast } from "sonner";
 
 type Photo = {
@@ -21,6 +22,7 @@ export function PhotosContent({ photos }: { photos: Photo[] }) {
   const [filter, setFilter] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
 
   const filtered = photos.filter((p) => {
     if (!filter) return true;
@@ -32,7 +34,8 @@ export function PhotosContent({ photos }: { photos: Photo[] }) {
     if (!deleteTarget) return;
     setIsDeleting(true);
     const result = await deletePhoto(deleteTarget);
-    setIsDeleting(false); setDeleteTarget(null);
+    setIsDeleting(false);
+    setDeleteTarget(null);
     if (result.success) { toast.success("写真を削除しました"); router.refresh(); }
     else { toast.error(result.error); }
   };
@@ -44,20 +47,42 @@ export function PhotosContent({ photos }: { photos: Photo[] }) {
         <p className="text-sm text-muted-foreground">{photos.length}枚</p>
       </div>
 
-      <Input placeholder="キャプション、場所で検索..." value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <Input
+        placeholder="キャプション、場所で検索..."
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
 
       {filtered.length === 0 ? (
-        <Card><CardContent className="pt-6 text-center text-muted-foreground">{filter ? "検索結果がありません" : "写真がまだありません"}</CardContent></Card>
+        <Card>
+          <CardContent className="pt-6 text-center text-muted-foreground">
+            {filter ? "検索結果がありません" : "写真がまだありません"}
+          </CardContent>
+        </Card>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {filtered.map((p) => (
             <div key={p.id} className="relative group">
-              <div className="aspect-square rounded-lg overflow-hidden bg-muted">
-                <img src={p.thumbnailUrl || p.imageUrl} alt={p.caption || ""} className="w-full h-full object-cover" />
+              <div
+                className="aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer"
+                onClick={() => setSelectedPhotoId(p.id)}
+              >
+                <img
+                  src={p.thumbnailUrl || p.imageUrl}
+                  alt={p.caption || ""}
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors rounded-lg flex flex-col justify-between p-2 opacity-0 group-hover:opacity-100">
-                <div className="flex justify-end">
-                  <Button size="sm" variant="destructive" className="h-6 px-2 text-xs" onClick={() => setDeleteTarget(p.id)}>削除</Button>
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors rounded-lg flex flex-col justify-between p-2 opacity-0 group-hover:opacity-100 pointer-events-none">
+                <div className="flex justify-end pointer-events-auto">
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="h-6 px-2 text-xs"
+                    onClick={(e) => { e.stopPropagation(); setDeleteTarget(p.id); }}
+                  >
+                    削除
+                  </Button>
                 </div>
                 <div className="text-white text-xs">
                   {p.caption && <p className="truncate">{p.caption}</p>}
@@ -74,15 +99,26 @@ export function PhotosContent({ photos }: { photos: Photo[] }) {
         </div>
       )}
 
+      {/* Delete confirmation */}
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>写真を削除</DialogTitle><DialogDescription>この写真を削除しますか？この操作は取り消せません。</DialogDescription></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>写真を削除</DialogTitle>
+            <DialogDescription>この写真を削除しますか？この操作は取り消せません。</DialogDescription>
+          </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteTarget(null)}>キャンセル</Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>{isDeleting ? "削除中..." : "削除"}</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+              {isDeleting ? "削除中..." : "削除"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PhotoDetailModal
+        photoId={selectedPhotoId}
+        onClose={() => setSelectedPhotoId(null)}
+      />
     </div>
   );
 }

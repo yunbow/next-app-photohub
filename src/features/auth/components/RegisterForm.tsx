@@ -9,10 +9,10 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { FormError } from "@/components/common/FormError";
 import Link from "next/link";
 import { useTranslations } from "@/lib/i18n/use-translations";
 
@@ -53,14 +53,18 @@ export function RegisterForm() {
   };
 
   return (
-    <Card>
+    <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle>{t("auth.registerTitle")}</CardTitle>
         <CardDescription>{t("common.appName")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <FormError message={error} />}
+          {error && (
+            <div className="text-sm text-red-500 text-center p-2 bg-red-50 dark:bg-red-950 rounded-md">
+              {error}
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="name">ユーザー名</Label>
             <Input
@@ -113,13 +117,15 @@ export function RegisterForm() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-muted-foreground">
+      </CardContent>
+      <CardFooter className="flex justify-center">
+        <p className="text-sm text-muted-foreground">
           {t("auth.hasAccount")}{" "}
           <Link href="/login" className="text-primary hover:underline">
             {t("common.login")}
           </Link>
         </p>
-      </CardContent>
+      </CardFooter>
     </Card>
   );
 }

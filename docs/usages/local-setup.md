@@ -195,10 +195,10 @@ npm run db:migrate:deploy
 開発用テストデータを投入:
 
 ```powershell
-npm run db:seed:dev
+npm run db:seed
 ```
 
-冪等なので何度実行しても重複しません。
+冪等なので何度実行しても重複しません。詳細は「[テストデータ・開発用ログイン情報](#テストデータ開発用ログイン情報)」を参照してください。
 
 ### 4. アプリ起動
 
@@ -254,6 +254,63 @@ npm run db:seed:dev
 ```powershell
 docker ps --filter "name=next-app-" --format "table {{.Names}}\t{{.Ports}}\t{{.Status}}"
 ```
+
+---
+
+## テストデータ・開発用ログイン情報
+
+### Seed スクリプト一覧
+
+| コマンド | 説明 |
+| --- | --- |
+| `npm run db:seed` | 開発用データを投入（ローカル標準） |
+| `npm run db:seed:dev` | 開発用データを明示的に投入 |
+| `npm run db:seed:prod` | 本番用マスタデータのみ投入 |
+| `prisma db seed` | `NODE_ENV` で自動判定（production → prod、それ以外 → dev） |
+
+**安全装置:** `NODE_ENV=production` かつ `SEED_MODE=dev` の組み合わせは起動時エラーで拒否されます。全操作は upsert / 存在チェック済みなので冪等です。
+
+### 開発用ログインアカウント
+
+`npm run db:seed` を実行後、以下のアカウントでログインできます。
+
+| ユーザー | メールアドレス | パスワード |
+| --- | --- | --- |
+| Alice | `alice@example.com` | `password123` |
+| Bob | `bob@example.com` | `password123` |
+
+### 投入されるデータ
+
+| 種類 | 内容 |
+| --- | --- |
+| タグ | `nature` `city` `portrait` `travel` `food` `architecture` `sunset` `street` |
+| ユーザー | Alice、Bob の 2 名 |
+| 写真 | 各ユーザー 3 枚（計 6 枚）、タグ付き |
+| コメント | 互いの写真に合計 4 件 |
+| いいね | 互いの写真に合計 4 件 |
+| フォロー | Alice ↔ Bob の相互フォロー |
+
+### 初回起動の完全手順
+
+```powershell
+docker compose up -d
+npm run db:migrate:dev
+npm run db:seed
+npm run dev
+```
+
+ブラウザで `http://localhost:3000` を開き、上記アカウントでログインして動作確認できます。
+
+### DB をリセットしてやり直す場合
+
+```powershell
+docker compose down -v
+docker compose up -d
+npm run db:migrate:dev
+npm run db:seed
+```
+
+---
 
 ### トラブルシューティング
 

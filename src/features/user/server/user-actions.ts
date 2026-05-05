@@ -93,6 +93,7 @@ export async function getUserProfile(id: string) {
       where: { id },
       select: {
         id: true,
+        username: true,
         name: true,
         email: true,
         image: true,

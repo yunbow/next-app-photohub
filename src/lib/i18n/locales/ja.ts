@@ -6,6 +6,7 @@ export const ja = {
     register: "新規登録",
     email: "メールアドレス",
     password: "パスワード",
+    or: "または",
     getStarted: "無料で始める",
     learnMore: "詳しく見る",
     cancel: "キャンセル",
@@ -32,6 +33,15 @@ export const ja = {
     selectTheme: "テーマを選択",
     selectFontSize: "フォントサイズを選択",
     selectColorVision: "色覚サポートを選択",
+    opensInNewTab: "{name}を新しいタブで開く",
+    showPassword: "パスワードを表示",
+    hidePassword: "パスワードを非表示",
+  },
+  about: {
+    title: "作成者について",
+    authorName: "ゆんぼう | yunbow",
+    serviceTitle: "このサービスについて",
+    serviceDescription: "このサービスは、個人の学習目的で作成されたフォトシェアリングアプリケーションです。Next.js、TypeScript、Prisma、NextAuthなどのモダンな技術スタックを使用して開発されています。",
   },
   settings: {
     title: "設定",

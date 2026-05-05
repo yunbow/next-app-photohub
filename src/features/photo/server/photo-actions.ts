@@ -236,6 +236,63 @@ export async function getPhotoById(id: string) {
   }
 }
 
+export async function getPhotoDetail(photoId: string) {
+  try {
+    const session = await getSession();
+
+    const photo = await prisma.photo.findUnique({
+      where: { id: photoId },
+      select: {
+        id: true,
+        caption: true,
+        imageUrl: true,
+        location: true,
+        createdAt: true,
+        visibility: true,
+        user: {
+          select: { id: true, name: true, image: true, username: true },
+        },
+        tags: {
+          select: { tag: { select: { id: true, name: true } } },
+        },
+        _count: { select: { likes: true, comments: true } },
+        comments: {
+          where: { parentId: null },
+          select: {
+            id: true,
+            content: true,
+            createdAt: true,
+            user: { select: { id: true, name: true, image: true } },
+          },
+          orderBy: { createdAt: "asc" },
+          take: 50,
+        },
+      },
+    });
+
+    if (!photo) return null;
+
+    if (photo.visibility === "private" && photo.user.id !== session?.user?.id) {
+      return null;
+    }
+
+    let isLiked = false;
+    if (session?.user?.id) {
+      const like = await prisma.like.findUnique({
+        where: {
+          userId_photoId: { userId: session.user.id, photoId },
+        },
+      });
+      isLiked = !!like;
+    }
+
+    return { ...photo, isLiked };
+  } catch (error) {
+    logger.error({ error, photoId }, "Failed to get photo detail");
+    return null;
+  }
+}
+
 export async function getPhotos(params?: {
   userId?: string;
   tagId?: string;

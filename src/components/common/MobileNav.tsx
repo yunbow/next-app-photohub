@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  HomeIcon,
   ImageIcon,
   AlbumIcon,
   HeartIcon,
@@ -22,7 +22,7 @@ type NavItem = {
 };
 
 const getNavItems = (userId?: string): NavItem[] => [
-  { labelKey: "dashboard", href: "/dashboard", icon: <HomeIcon /> },
+  { labelKey: "dashboard", href: "/dashboard", icon: <LayoutDashboard className="h-5 w-5" /> },
   { labelKey: "photos", href: "/photos", icon: <ImageIcon />, authRequired: true },
   { labelKey: "albums", href: "/albums", icon: <AlbumIcon />, authRequired: true },
   { labelKey: "favorites", href: "/favorites", icon: <HeartIcon />, authRequired: true },

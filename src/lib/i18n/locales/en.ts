@@ -6,6 +6,7 @@ export const en = {
     register: "Sign Up",
     email: "Email",
     password: "Password",
+    or: "or",
     getStarted: "Get Started for Free",
     learnMore: "Learn More",
     cancel: "Cancel",
@@ -32,6 +33,15 @@ export const en = {
     selectTheme: "Select theme",
     selectFontSize: "Select font size",
     selectColorVision: "Select color vision support",
+    opensInNewTab: "Open {name} in a new tab",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+  },
+  about: {
+    title: "About the Creator",
+    authorName: "yunbow",
+    serviceTitle: "About This Service",
+    serviceDescription: "This service is a photo sharing application created for personal learning purposes. It is developed using modern technology stacks such as Next.js, TypeScript, Prisma, and NextAuth.",
   },
   settings: {
     title: "Settings",

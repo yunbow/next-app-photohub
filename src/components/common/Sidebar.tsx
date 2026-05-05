@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutDashboard, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -17,7 +17,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  HomeIcon,
   ImageIcon,
   AlbumIcon,
   HeartIcon,
@@ -25,6 +24,7 @@ import {
   SettingsIcon,
 } from "./icons";
 import { useTranslations } from "@/lib/i18n";
+import { getUserById } from "@/features/user/server/user-actions";
 
 type NavItem = {
   labelKey: "dashboard" | "photos" | "albums" | "favorites" | "profile" | "settings";
@@ -34,7 +34,7 @@ type NavItem = {
 };
 
 const getNavItems = (userId?: string): NavItem[] => [
-  { labelKey: "dashboard", href: "/dashboard", icon: <HomeIcon /> },
+  { labelKey: "dashboard", href: "/dashboard", icon: <LayoutDashboard className="h-5 w-5" /> },
   { labelKey: "photos", href: "/photos", icon: <ImageIcon />, authRequired: true },
   { labelKey: "albums", href: "/albums", icon: <AlbumIcon />, authRequired: true },
   { labelKey: "favorites", href: "/favorites", icon: <HeartIcon />, authRequired: true },
@@ -42,17 +42,30 @@ const getNavItems = (userId?: string): NavItem[] => [
   { labelKey: "settings", href: "/settings", icon: <SettingsIcon />, authRequired: true },
 ];
 
+type UserStats = { followers: number; following: number };
+
 export function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [userStats, setUserStats] = useState<UserStats | null>(null);
   const pathname = usePathname();
   const { data: session } = useSession();
   const { t } = useTranslations();
 
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    getUserById(session.user.id).then((user) => {
+      if (user) {
+        setUserStats({
+          followers: user._count.followers,
+          following: user._count.following,
+        });
+      }
+    });
+  }, [session?.user?.id]);
+
   const filteredNavItems = getNavItems(session?.user?.id).filter((item) => {
-    if (item.authRequired && !session) {
-      return false;
-    }
+    if (item.authRequired && !session) return false;
     return true;
   });
 
@@ -62,12 +75,8 @@ export function Sidebar() {
   };
 
   const getUserInitial = () => {
-    if (session?.user?.name) {
-      return session.user.name.charAt(0).toUpperCase();
-    }
-    if (session?.user?.email) {
-      return session.user.email.charAt(0).toUpperCase();
-    }
+    if (session?.user?.name) return session.user.name.charAt(0).toUpperCase();
+    if (session?.user?.email) return session.user.email.charAt(0).toUpperCase();
     return "U";
   };
 
@@ -126,28 +135,50 @@ export function Sidebar() {
 
         {/* User Info */}
         {session && (
-          <div className="p-4 border-t">
-            <button
-              onClick={() => setShowLogoutDialog(true)}
+          <div className="p-3 border-t space-y-1">
+            {/* Profile link */}
+            <Link
+              href={`/users/${session.user.id}`}
               className={cn(
-                "flex items-center gap-3 w-full p-2 rounded-md hover:bg-accent transition-colors",
+                "flex items-center gap-3 p-2 rounded-md hover:bg-accent transition-colors",
                 isCollapsed && "justify-center"
               )}
               aria-label={t("accessibility.userMenu")}
             >
-              <Avatar className="h-8 w-8">
+              <Avatar className="h-8 w-8 shrink-0">
                 <AvatarFallback>{getUserInitial()}</AvatarFallback>
               </Avatar>
               {!isCollapsed && (
-                <div className="flex-1 text-left overflow-hidden">
+                <div className="flex-1 overflow-hidden">
                   <p className="text-sm font-medium truncate">
                     {session.user?.name || t("common.nameNotSet")}
                   </p>
                   <p className="text-xs text-muted-foreground truncate">
                     {session.user?.email}
                   </p>
+                  {userStats && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      <span className="font-medium text-foreground">{userStats.following}</span>
+                      {" フォロー · "}
+                      <span className="font-medium text-foreground">{userStats.followers}</span>
+                      {" フォロワー"}
+                    </p>
+                  )}
                 </div>
               )}
+            </Link>
+
+            {/* Logout button */}
+            <button
+              onClick={() => setShowLogoutDialog(true)}
+              className={cn(
+                "flex items-center gap-2 w-full px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground rounded-md hover:bg-accent transition-colors",
+                isCollapsed && "justify-center px-2"
+              )}
+              aria-label={t("sidebar.logout")}
+            >
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!isCollapsed && <span>{t("sidebar.logout")}</span>}
             </button>
           </div>
         )}
