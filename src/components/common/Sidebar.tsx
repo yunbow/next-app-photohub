@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, LayoutDashboard, LogOut } from "lucide-react
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { BrandLogo } from "@/components/common/BrandLogo";
 import {
   Dialog,
   DialogContent,
@@ -90,12 +91,19 @@ export function Sidebar() {
         aria-label="Sidebar navigation"
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b">
-          {!isCollapsed && (
-            <Link href="/dashboard" className="font-bold text-lg">
-              {t("common.appName")}
-            </Link>
+        <div
+          className={cn(
+            "flex items-center justify-between border-b p-4",
+            isCollapsed && "flex-col gap-2 p-2",
           )}
+        >
+          <Link
+            href="/dashboard"
+            aria-label={t("common.appName")}
+            className={cn(isCollapsed && "mx-auto")}
+          >
+            <BrandLogo className="text-lg" showText={!isCollapsed} />
+          </Link>
           <Button
             variant="ghost"
             size="icon"

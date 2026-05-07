@@ -83,12 +83,26 @@ export const en = {
   },
   landing: {
     hero: {
+      badge: "Store, organize, and share photos in one place",
       title: "Connect Through Photos, Share Memories",
       subtitle:
         "PhotoHub is a platform where you can securely store your precious photos and easily share them with friends and family.",
+      stats: {
+        features: "Key features",
+        privacy: "Privacy levels",
+        languages: "Languages",
+      },
+      preview: {
+        favorites: "Favorites",
+        private: "Safe sharing",
+        albums: "Albums",
+      },
     },
     features: {
+      eyebrow: "FEATURES",
       title: "Key Features",
+      description:
+        "Everything you need for the everyday photo workflow, from upload and organization to sharing and long-term storage.",
       upload: {
         title: "Easy Upload",
         description:
@@ -109,6 +123,28 @@ export const en = {
         description:
           "Store in high quality. Keep memories without worrying about capacity.",
       },
+    },
+    trust: {
+      eyebrow: "TRUST",
+      title: "Share important photos with the right people",
+      description:
+        "Manage privacy, location context, and conversations while keeping photo sharing natural and personal.",
+      privacy: {
+        title: "Control visibility",
+        description: "Choose public, followers, or private visibility per photo.",
+      },
+      map: {
+        title: "Remember places",
+        description: "Look back on location-tagged photos on a map.",
+      },
+      conversation: {
+        title: "Start conversations",
+        description: "Likes, reactions, and comments keep memories active.",
+      },
+    },
+    cta: {
+      title: "Organize your memories and start sharing today",
+      description: "Upload photos and keep them your way with albums and tags.",
     },
   },
   profile: {

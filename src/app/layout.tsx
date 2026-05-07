@@ -45,7 +45,16 @@ export const metadata: Metadata = {
   robots: process.env.VERCEL_ENV === "production"
     ? { index: true, follow: true }
     : { index: false, follow: false },
-  icons: { icon: "/icon", apple: "/apple-icon" },
+  icons: {
+    icon: [
+      {
+        url: "/brand/photohub-icon.png",
+        type: "image/png",
+        sizes: "1254x1254",
+      },
+    ],
+    apple: "/brand/photohub-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

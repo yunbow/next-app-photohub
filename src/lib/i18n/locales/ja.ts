@@ -83,12 +83,26 @@ export const ja = {
   },
   landing: {
     hero: {
+      badge: "写真の保存・整理・共有をひとつに",
       title: "写真で繋がる、思い出を共有する",
       subtitle:
         "PhotoHubは、あなたの大切な写真を安全に保存し、友人や家族と簡単に共有できるプラットフォームです。",
+      stats: {
+        features: "主要機能",
+        privacy: "公開範囲",
+        languages: "表示言語",
+      },
+      preview: {
+        favorites: "お気に入り",
+        private: "安心共有",
+        albums: "アルバム整理",
+      },
     },
     features: {
+      eyebrow: "FEATURES",
       title: "主な機能",
+      description:
+        "アップロードから整理、共有、保存まで、写真を扱う日々の流れに必要な機能を揃えています。",
       upload: {
         title: "簡単アップロード",
         description: "ドラッグ&ドロップで写真を簡単にアップロード。自動整理機能付き。",
@@ -105,6 +119,28 @@ export const ja = {
         title: "大容量ストレージ",
         description: "高画質のまま保存。容量を気にせず思い出を残せます。",
       },
+    },
+    trust: {
+      eyebrow: "TRUST",
+      title: "大切な写真を、安心して見せたい人へ",
+      description:
+        "公開範囲、位置情報、コメントなど、写真共有で気になるポイントを管理しながら、自然なコミュニケーションを続けられます。",
+      privacy: {
+        title: "公開範囲を管理",
+        description: "public / followers / private を写真ごとに選択できます。",
+      },
+      map: {
+        title: "場所の思い出も残す",
+        description: "位置情報付き写真をマップで振り返れます。",
+      },
+      conversation: {
+        title: "反応が集まる",
+        description: "いいね、リアクション、コメントで写真から会話が広がります。",
+      },
+    },
+    cta: {
+      title: "思い出を整理して、今日から共有しましょう",
+      description: "写真をアップロードして、アルバムやタグで自分らしく残せます。",
     },
   },
   profile: {

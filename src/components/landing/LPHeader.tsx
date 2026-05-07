@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/common/BrandLogo";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useTheme } from "next-themes";
@@ -25,18 +26,18 @@ export function LPHeader() {
   const mounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot);
 
   return (
-    <header className="border-b">
+    <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        <Link href="/" className="text-xl font-bold">
-          {t("common.appName")}
+        <Link href="/" aria-label={t("common.appName")}>
+          <BrandLogo className="text-xl" />
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-1.5">
                 <Globe className="h-4 w-4" />
-                <span>{t(`language.${locale}`)}</span>
+                <span className="hidden sm:inline">{t(`language.${locale}`)}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -57,7 +58,7 @@ export function LPHeader() {
                   theme === "system" ? <Monitor className="h-4 w-4" /> :
                   <Sun className="h-4 w-4" />
                 ) : <Monitor className="h-4 w-4" />}
-                <span>{mounted ? t(`theme.${theme === "dark" || theme === "light" ? theme : "system"}`) : ""}</span>
+                <span className="hidden sm:inline">{mounted ? t(`theme.${theme === "dark" || theme === "light" ? theme : "system"}`) : ""}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -76,7 +77,7 @@ export function LPHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" className="hidden sm:inline-flex">
             <Link href="/login">{t("common.login")}</Link>
           </Button>
           <Button asChild variant="default">
