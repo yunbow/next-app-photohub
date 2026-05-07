@@ -4,10 +4,11 @@ import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import type { ActionResult } from "@/lib/types/action-result";
 import sharp from "sharp";
-import { mkdir } from "fs/promises";
+import { writeFile, readFile, mkdir } from "fs/promises";
 import { join, resolve, relative, sep } from "path";
 import { existsSync } from "fs";
 import { sanitize } from "@/lib/image/sanitize";
+import { R2_ENABLED, uploadPhotoToR2, getObjectBuffer, keyFromPublicUrl } from "@/lib/storage/r2";
 
 function logSecurityEvent(event: string, details: Record<string, unknown>) {
   logger.warn({ event, ...details }, "Security event");
@@ -22,10 +23,6 @@ async function getSession() {
   }
 }
 
-/**
- * `imageUrl` を public/ 配下の安全な絶対パスに解決する。
- * 相対パス ( .. 含み ) で public 外にエスケープする試みを拒否する。
- */
 function resolveSafeImagePath(imageUrl: string): string | null {
   const publicDir = resolve(process.cwd(), "public");
   const candidate = resolve(publicDir, imageUrl.replace(/^\/+/, ""));
@@ -37,18 +34,38 @@ function resolveSafeImagePath(imageUrl: string): string | null {
   return candidate;
 }
 
-/**
- * クライアントから受け取る編集オペレーション（プレビューと一致する宣言的表現）。
- * 新規オペレーションはこの union に追加するだけでよい。
- */
+/** R2 URL またはローカルパスから画像バッファを取得する。 */
+async function getSourceImageBuffer(imageUrl: string): Promise<Buffer | null> {
+  if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+    if (!R2_ENABLED) return null;
+    const key = keyFromPublicUrl(imageUrl);
+    if (key) return getObjectBuffer(key);
+    // キーが逆引きできない場合は HTTP fetch にフォールバック
+    const res = await fetch(imageUrl);
+    if (!res.ok) return null;
+    return Buffer.from(await res.arrayBuffer());
+  }
+  const imagePath = resolveSafeImagePath(imageUrl);
+  if (!imagePath) return null;
+  return readFile(imagePath);
+}
+
+/** 編集済み画像バッファを R2 またはローカルに保存して URL を返す。 */
+async function saveEditResult(userId: string, buffer: Buffer, suffix: string): Promise<string> {
+  if (R2_ENABLED) {
+    return uploadPhotoToR2({ userId, buffer, contentType: "image/jpeg", suffix: `edited-${suffix}` });
+  }
+  const outputDir = join(process.cwd(), "public", "uploads", "edited");
+  if (!existsSync(outputDir)) await mkdir(outputDir, { recursive: true });
+  const filename = `${Date.now()}-${suffix}.jpg`;
+  await writeFile(join(outputDir, filename), buffer);
+  return `/uploads/edited/${filename}`;
+}
+
 export type PhotoEditOperation =
   | { kind: "filter"; name: "grayscale" | "sepia" | "blur" | "sharpen"; strength?: number }
   | { kind: "rotate"; angle: number };
 
-/**
- * 複数のオペレーションを順に適用して 1 枚の画像を生成する。
- * クライアント側でプレビュー済みの一連の操作を「保存」押下時にまとめてサーバで確定適用する想定。
- */
 export async function saveEditedPhoto(
   imageUrl: string,
   operations: PhotoEditOperation[]
@@ -60,16 +77,12 @@ export async function saveEditedPhoto(
       return { success: false, error: "認証が必要です" };
     }
 
-    const imagePath = resolveSafeImagePath(imageUrl);
-    if (!imagePath) {
+    const sourceBuffer = await getSourceImageBuffer(imageUrl);
+    if (!sourceBuffer) {
       return { success: false, error: "画像が見つかりません" };
     }
 
-    // Defense in depth: even though uploaded images are already sanitized,
-    // going through sanitize() here is a no-op for clean inputs and makes
-    // the guard's intent explicit. It also ensures any edited image that
-    // somehow bypassed the upload path is still EXIF-stripped.
-    let image = sanitize(imagePath);
+    let image = sanitize(sourceBuffer);
 
     for (const op of operations) {
       if (op.kind === "filter") {
@@ -95,21 +108,10 @@ export async function saveEditedPhoto(
       }
     }
 
-    const outputDir = join(process.cwd(), "public", "uploads", "edited");
-    if (!existsSync(outputDir)) {
-      await mkdir(outputDir, { recursive: true });
-    }
+    const outputBuffer = await image.jpeg({ quality: 90 }).toBuffer();
+    const url = await saveEditResult(session.user.id, outputBuffer, session.user.id);
 
-    const filename = `${Date.now()}-${session.user.id}.jpg`;
-    const outputPath = join(outputDir, filename);
-    await image.jpeg({ quality: 90 }).toFile(outputPath);
-
-    const url = `/uploads/edited/${filename}`;
-    logger.info(
-      { userId: session.user.id, opCount: operations.length, url },
-      "Photo edits saved"
-    );
-
+    logger.info({ userId: session.user.id, opCount: operations.length, url }, "Photo edits saved");
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl }, "Failed to save edited photo");
@@ -128,42 +130,23 @@ export async function applyFilter(
       return { success: false, error: "認証が必要です" };
     }
 
-    const imagePath = join(process.cwd(), "public", imageUrl.replace(/^\//, ""));
-    
-    if (!existsSync(imagePath)) {
+    const sourceBuffer = await getSourceImageBuffer(imageUrl);
+    if (!sourceBuffer) {
       return { success: false, error: "画像が見つかりません" };
     }
 
-    let image = sanitize(imagePath);
-
+    let image = sanitize(sourceBuffer);
     switch (filter) {
-      case "grayscale":
-        image = image.grayscale();
-        break;
-      case "sepia":
-        image = image.tint({ r: 112, g: 66, b: 20 });
-        break;
-      case "blur":
-        image = image.blur(5);
-        break;
-      case "sharpen":
-        image = image.sharpen();
-        break;
+      case "grayscale": image = image.grayscale(); break;
+      case "sepia": image = image.tint({ r: 112, g: 66, b: 20 }); break;
+      case "blur": image = image.blur(5); break;
+      case "sharpen": image = image.sharpen(); break;
     }
 
-    const outputDir = join(process.cwd(), "public", "uploads", "edited");
-    if (!existsSync(outputDir)) {
-      await mkdir(outputDir, { recursive: true });
-    }
+    const outputBuffer = await image.jpeg({ quality: 90 }).toBuffer();
+    const url = await saveEditResult(session.user.id, outputBuffer, filter);
 
-    const filename = `${Date.now()}-${filter}.jpg`;
-    const outputPath = join(outputDir, filename);
-    
-    await image.jpeg({ quality: 90 }).toFile(outputPath);
-
-    const url = `/uploads/edited/${filename}`;
     logger.info({ userId: session.user.id, filter, url }, "Filter applied");
-
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl, filter }, "Failed to apply filter");
@@ -185,28 +168,18 @@ export async function cropImage(
       return { success: false, error: "認証が必要です" };
     }
 
-    const imagePath = join(process.cwd(), "public", imageUrl.replace(/^\//, ""));
-    
-    if (!existsSync(imagePath)) {
+    const sourceBuffer = await getSourceImageBuffer(imageUrl);
+    if (!sourceBuffer) {
       return { success: false, error: "画像が見つかりません" };
     }
 
-    const outputDir = join(process.cwd(), "public", "uploads", "edited");
-    if (!existsSync(outputDir)) {
-      await mkdir(outputDir, { recursive: true });
-    }
-
-    const filename = `${Date.now()}-cropped.jpg`;
-    const outputPath = join(outputDir, filename);
-
-    await sanitize(imagePath)
+    const outputBuffer = await sanitize(sourceBuffer)
       .extract({ left: Math.round(x), top: Math.round(y), width: Math.round(width), height: Math.round(height) })
       .jpeg({ quality: 90 })
-      .toFile(outputPath);
+      .toBuffer();
 
-    const url = `/uploads/edited/${filename}`;
+    const url = await saveEditResult(session.user.id, outputBuffer, "cropped");
     logger.info({ userId: session.user.id, url }, "Image cropped");
-
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl }, "Failed to crop image");
@@ -225,28 +198,14 @@ export async function rotateImage(
       return { success: false, error: "認証が必要です" };
     }
 
-    const imagePath = join(process.cwd(), "public", imageUrl.replace(/^\//, ""));
-    
-    if (!existsSync(imagePath)) {
+    const sourceBuffer = await getSourceImageBuffer(imageUrl);
+    if (!sourceBuffer) {
       return { success: false, error: "画像が見つかりません" };
     }
 
-    const outputDir = join(process.cwd(), "public", "uploads", "edited");
-    if (!existsSync(outputDir)) {
-      await mkdir(outputDir, { recursive: true });
-    }
-
-    const filename = `${Date.now()}-rotated.jpg`;
-    const outputPath = join(outputDir, filename);
-
-    await sharp(imagePath)
-      .rotate(angle)
-      .jpeg({ quality: 90 })
-      .toFile(outputPath);
-
-    const url = `/uploads/edited/${filename}`;
+    const outputBuffer = await sharp(sourceBuffer).rotate(angle).jpeg({ quality: 90 }).toBuffer();
+    const url = await saveEditResult(session.user.id, outputBuffer, "rotated");
     logger.info({ userId: session.user.id, angle, url }, "Image rotated");
-
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl, angle }, "Failed to rotate image");
@@ -266,31 +225,21 @@ export async function resizeImage(
       return { success: false, error: "認証が必要です" };
     }
 
-    const imagePath = join(process.cwd(), "public", imageUrl.replace(/^\//, ""));
-    
-    if (!existsSync(imagePath)) {
+    const sourceBuffer = await getSourceImageBuffer(imageUrl);
+    if (!sourceBuffer) {
       return { success: false, error: "画像が見つかりません" };
     }
 
-    const outputDir = join(process.cwd(), "public", "uploads", "edited");
-    if (!existsSync(outputDir)) {
-      await mkdir(outputDir, { recursive: true });
-    }
-
-    const filename = `${Date.now()}-resized.jpg`;
-    const outputPath = join(outputDir, filename);
-
-    await sanitize(imagePath)
+    const outputBuffer = await sanitize(sourceBuffer)
       .resize(Math.round(width), height ? Math.round(height) : undefined, {
         fit: "inside",
         withoutEnlargement: true,
       })
       .jpeg({ quality: 90 })
-      .toFile(outputPath);
+      .toBuffer();
 
-    const url = `/uploads/edited/${filename}`;
+    const url = await saveEditResult(session.user.id, outputBuffer, "resized");
     logger.info({ userId: session.user.id, width, height, url }, "Image resized");
-
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl, width, height }, "Failed to resize image");

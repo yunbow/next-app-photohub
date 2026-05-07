@@ -2,277 +2,150 @@
 
 PhotoHub のローカル開発環境を立ち上げる手順をまとめます。
 
+---
+
 ## 前提条件
 
 | ツール | 推奨バージョン | 備考 |
 | --- | --- | --- |
 | Node.js | 22.x（22.14 で動作確認） | `node -v` で確認 |
 | npm | 10.x 以上 | Node.js に同梱 |
+| Docker Desktop | 最新版 | PostgreSQL・MinIO の起動に使用 |
 | Git | 任意 | リポジトリのクローンに使用 |
-| OpenSSL | 任意 | `NEXTAUTH_SECRET` 生成用（`openssl rand -base64 32`） |
+| OpenSSL | 任意 | `NEXTAUTH_SECRET` 生成用 |
 
-> Windows の場合は PowerShell または Git Bash の利用を想定しています。本書では Unix 系のコマンドで記載していますが、`npm` 系コマンドは PowerShell でもそのまま動作します。
+---
 
-## 1. リポジトリの取得
+## クイックスタート
 
 ```bash
 git clone <repository-url> next-app-photohub
 cd next-app-photohub
-```
-
-## 2. 依存関係のインストール
-
-```bash
 npm install
+cp .env.example .env        # 環境変数を設定（後述）
+docker compose up -d        # PostgreSQL + MinIO を起動
+npm run db:migrate:dev      # マイグレーション適用
+npm run db:seed             # テストデータ投入（任意）
+npm run dev                 # 開発サーバ起動
 ```
 
-`postinstall` で `prisma generate` が走り、Prisma Client が生成されます。
+ブラウザで <http://localhost:3000> を開いて動作確認します。
 
-## 3. 環境変数の設定
+---
 
-`.env.example` を `.env` にコピーして編集します。
+## 環境変数の設定
+
+`.env.example` を `.env` にコピーして必須項目を埋めます。
 
 ```bash
 cp .env.example .env
 ```
 
-ローカル開発で必須の値は次の 3 つです。
+### 必須項目
 
-| 変数 | 用途 | サンプル値 |
+| 変数 | 用途 | 値 |
 | --- | --- | --- |
-| `DATABASE_URL` | Prisma の接続先 | `file:./dev.db`（SQLite） |
-| `NEXTAUTH_SECRET` | セッション暗号化キー（32 文字以上） | `openssl rand -base64 32` の出力 |
+| `DATABASE_URL` | PostgreSQL 接続先 | `postgresql://app:app@localhost:54333/app?schema=public` |
+| `NEXTAUTH_SECRET` | セッション暗号化キー（32 文字以上） | `openssl rand -base64 48` の出力 |
 | `NEXTAUTH_URL` | アプリのベース URL | `http://localhost:3000` |
 
-OAuth・SMTP は未使用なら空欄のままで構いません（`.env.example` のコメントを参照）。
-
-`NEXTAUTH_SECRET` の生成例:
+`NEXTAUTH_SECRET` の生成:
 
 ```bash
-openssl rand -base64 32
+openssl rand -base64 48
 ```
 
-## 4. データベースの初期化
+### オブジェクトストレージ（R2 / MinIO）
 
-SQLite ファイルとマイグレーションを適用します。
+`docker compose up -d` で起動した MinIO を使う場合は、以下の値をそのまま使えます（`.env.example` にデフォルト値として記載済み）。
 
-```bash
-npm run db:migrate:dev
-```
-
-- `prisma/dev.db` が作成され、初期マイグレーション（`20260423000000_init`）が適用されます。
-- スキーマを変更したときも同じコマンドでマイグレーションを生成・適用できます。
-
-マイグレーション状態の確認:
-
-```bash
-npm run db:migrate:status
-```
-
-## 5. 開発サーバの起動
-
-```bash
-npm run dev
-```
-
-ブラウザで <http://localhost:3000> を開いて動作確認します。
-
-## 6. テストの実行
-
-| 用途 | コマンド |
+| 変数 | ローカル（MinIO）の値 |
 | --- | --- |
-| ユニットテスト（watch） | `npm run test` |
-| ユニットテスト（1 回実行） | `npm run test:run` |
-| カバレッジ付き | `npm run test:coverage` |
-| E2E テスト | `npm run test:e2e` |
-| E2E テスト（UI モード） | `npm run test:e2e:ui` |
+| `R2_ACCESS_KEY_ID` | `minioadmin` |
+| `R2_SECRET_ACCESS_KEY` | `minioadmin` |
+| `R2_BUCKET_NAME` | `photohub` |
+| `R2_ENDPOINT` | `http://localhost:9000` |
+| `R2_PUBLIC_URL` | `http://localhost:9000/photohub` |
 
-E2E テストは `tests/e2e/` 配下、ユニットテストは `src/tests/` 配下にあります。Vitest 側の設定で `tests/e2e/**` は自動的に除外されています。
+4 変数がすべてセットされると `R2_ENABLED=true` になり、画像は MinIO（本番では Cloudflare R2）に保存されます。未設定の場合は `public/uploads/` ローカルにフォールバックします。
 
-E2E を初回実行する際は Playwright のブラウザを取得しておきます。
+### その他のオプション項目
 
-```bash
-npx playwright install
-```
-
-## 7. リント・フォーマット
-
-```bash
-npm run lint           # ESLint
-npm run format         # Prettier で書き換え
-npm run format:check   # Prettier チェックのみ
-```
-
-## トラブルシューティング
-
-### `prisma generate` が失敗する
-
-`node_modules` を削除してから `npm install` をやり直してください。
-
-```bash
-rm -rf node_modules
-npm install
-```
-
-### `DATABASE_URL` 関連のエラーで起動できない
-
-`.env` に `DATABASE_URL` が設定されているか確認します。SQLite を使う場合は `file:./dev.db` のような相対パス指定が必要です。
-
-### `NEXTAUTH_SECRET must be at least 32 chars`
-
-`.env` の `NEXTAUTH_SECRET` を 32 文字以上に設定してください。`openssl rand -base64 32` の出力をそのまま貼り付ければ要件を満たします。
-
-### ポート 3000 が使用中
-
-別ポートで起動する場合:
-
-```bash
-npm run dev -- -p 3001
-```
-
-このとき `.env` の `NEXTAUTH_URL` も合わせて変更してください。
-
-## 参考
-
-- `.env.example` — 設定可能な環境変数の一覧
-- `prisma/schema.prisma` — データベーススキーマ
-- `package.json` の `scripts` — 利用可能な npm スクリプト
+OAuth・SMTP は使用しない場合、空欄のままで構いません。片方だけ設定すると起動時エラーになるため、使う場合は必ずペアでセットしてください。詳細は `.env.example` のコメントを参照してください。
 
 ---
 
-## PostgreSQL 構築・運用手順
+## Docker サービス
 
-このプロジェクトは独立した PostgreSQL コンテナを `docker-compose.yml` で持つ設計です。本プロジェクトの DB は **ホスト側ポート `54333`** で公開されます (他の `next-app-*` プロジェクトとは衝突しないよう個別に割り当て済み)。
+本プロジェクトは `docker-compose.yml` で **PostgreSQL** と **MinIO** を管理します。
 
-### 前提
-
-- **Docker Desktop** が起動していること (`docker version` が通る)
-- `.env` に `DATABASE_URL` が入っていること
-- `npm install` 完了
-
-### 1. PostgreSQL コンテナを起動
-
-プロジェクトのルートで:
-
-```powershell
-docker compose up -d
-```
-
-- `-d` でバックグラウンド起動
-- 初回はイメージ pull で 1〜2 分かかる
-- 2 回目以降は数秒で立ち上がる
-
-起動確認:
-
-```powershell
-docker compose ps
-```
-
-`STATUS` 列が `Up (healthy)` になっていれば OK (compose の healthcheck で `pg_isready` を見ている)。`(starting)` の間は接続失敗するので、healthy になるまで数秒待つ。
-
-### 2. マイグレーション適用
-
-スキーマを DB に反映 (初回 = テーブル作成、2 回目以降 = 差分適用):
-
-```powershell
-npm run db:migrate:dev
-```
-
-新しい migration を生成したいときは `--name` を渡す:
-
-```powershell
-npm run db:migrate:dev -- --name <name>
-```
-
-CI / 本番系では対話処理を伴わない deploy 系を使う:
-
-```powershell
-npm run db:migrate:deploy
-```
-
-### 3. SEED 投入 (任意)
-
-開発用テストデータを投入:
-
-```powershell
-npm run db:seed
-```
-
-冪等なので何度実行しても重複しません。詳細は「[テストデータ・開発用ログイン情報](#テストデータ開発用ログイン情報)」を参照してください。
-
-### 4. アプリ起動
-
-```powershell
-npm run dev
-```
-
-`http://localhost:3000` にアクセスして動作確認。
-
-### 5. データ確認・操作
-
-GUI で中身を見たい場合:
-
-```powershell
-npm run prisma:studio
-```
-
-`http://localhost:5555` で Prisma Studio が開きます。
-
-CLI で直接 psql に入りたい場合:
-
-```powershell
-docker compose exec db psql -U app -d app
-```
-
-### ライフサイクル運用
-
-| 操作 | コマンド | 備考 |
+| サービス | 用途 | ホスト側アクセス先 |
 | --- | --- | --- |
-| 停止 (データ保持) | `docker compose stop` | 次回 `start` で即復帰 |
-| 再開 | `docker compose start` | |
-| 完全停止＋コンテナ削除 | `docker compose down` | ボリュームは残る |
-| **DB を完全リセット** | `docker compose down -v` | ⚠ 全データ消失 |
-| ログ追跡 | `docker compose logs -f db` | エラー調査時 |
+| `db` | PostgreSQL | `localhost:54333` |
+| `minio` | オブジェクトストレージ（S3 互換） | S3 API: `localhost:9000` |
+| `minio-init` | バケット初期化（1 回のみ実行） | — |
 
-ハマったときの定番リセット手順:
+### 起動・停止
 
-```powershell
+```bash
+docker compose up -d      # バックグラウンド起動
+docker compose ps         # 状態確認（healthy になるまで待つ）
+docker compose stop       # 停止（データ保持）
+docker compose start      # 再開
+docker compose down       # コンテナ削除（ボリュームは残る）
+docker compose down -v    # 完全リセット ⚠ 全データ消失
+```
+
+### MinIO コンソール
+
+ブラウザで <http://localhost:9001> を開き、`minioadmin` / `minioadmin` でログインするとバケット内のファイルを GUI で確認できます。
+
+---
+
+## データベース操作
+
+### マイグレーション
+
+```bash
+npm run db:migrate:dev                          # スキーマ変更を適用（対話あり）
+npm run db:migrate:dev -- --name <名前>         # 新規マイグレーションを生成
+npm run db:migrate:deploy                       # CI / 本番用（対話なし）
+npm run db:migrate:status                       # 適用状況の確認
+```
+
+### GUI・CLI
+
+```bash
+npm run prisma:studio                           # Prisma Studio（http://localhost:5555）
+docker compose exec db psql -U app -d app       # psql で直接操作
+```
+
+### DB のリセット手順
+
+```bash
 docker compose down -v
 docker compose up -d
 npm run db:migrate:dev
-npm run db:seed:dev
-```
-
-### 複数プロジェクトを同時に起動する場合
-
-`docker-compose.yml` の `name:` フィールドが各プロジェクトで異なるため、コンテナは独立して並走できます。ホスト側ポートも 54321〜54342 で固有割当なので衝突しません。
-
-すべて起動するとメモリ消費が積み上がるので、使わないものは `docker compose stop` しておくのが無難です。
-
-全プロジェクトの DB を一覧:
-
-```powershell
-docker ps --filter "name=next-app-" --format "table {{.Names}}\t{{.Ports}}\t{{.Status}}"
+npm run db:seed
 ```
 
 ---
 
 ## テストデータ・開発用ログイン情報
 
-### Seed スクリプト一覧
+### Seed コマンド
 
 | コマンド | 説明 |
 | --- | --- |
 | `npm run db:seed` | 開発用データを投入（ローカル標準） |
 | `npm run db:seed:dev` | 開発用データを明示的に投入 |
 | `npm run db:seed:prod` | 本番用マスタデータのみ投入 |
-| `prisma db seed` | `NODE_ENV` で自動判定（production → prod、それ以外 → dev） |
 
-**安全装置:** `NODE_ENV=production` かつ `SEED_MODE=dev` の組み合わせは起動時エラーで拒否されます。全操作は upsert / 存在チェック済みなので冪等です。
+全操作は冪等です。`NODE_ENV=production` かつ `SEED_MODE=dev` の組み合わせは起動時エラーで拒否されます。
 
 ### 開発用ログインアカウント
 
-`npm run db:seed` を実行後、以下のアカウントでログインできます。
+`npm run db:seed` を実行後に使えます。
 
 | ユーザー | メールアドレス | パスワード |
 | --- | --- | --- |
@@ -290,32 +163,80 @@ docker ps --filter "name=next-app-" --format "table {{.Names}}\t{{.Ports}}\t{{.S
 | いいね | 互いの写真に合計 4 件 |
 | フォロー | Alice ↔ Bob の相互フォロー |
 
-### 初回起動の完全手順
+---
 
-```powershell
-docker compose up -d
-npm run db:migrate:dev
-npm run db:seed
-npm run dev
+## テスト・リント
+
+### テスト
+
+| 用途 | コマンド |
+| --- | --- |
+| ユニットテスト（watch） | `npm run test` |
+| ユニットテスト（1 回実行） | `npm run test:run` |
+| カバレッジ付き | `npm run test:coverage` |
+| E2E テスト | `npm run test:e2e` |
+| E2E テスト（UI モード） | `npm run test:e2e:ui` |
+
+E2E を初回実行する前に Playwright のブラウザを取得します。
+
+```bash
+npx playwright install
 ```
 
-ブラウザで `http://localhost:3000` を開き、上記アカウントでログインして動作確認できます。
+### リント・フォーマット
 
-### DB をリセットしてやり直す場合
-
-```powershell
-docker compose down -v
-docker compose up -d
-npm run db:migrate:dev
-npm run db:seed
+```bash
+npm run lint           # ESLint
+npm run format         # Prettier で書き換え
+npm run format:check   # Prettier チェックのみ
 ```
 
 ---
 
-### トラブルシューティング
+## トラブルシューティング
 
-| 症状 | 原因 | 対処 |
-| --- | --- | --- |
-| `port is already allocated` | 該当ポートが他のサービスで使用中 | `docker compose down`、または `netstat -ano \| Select-String "54333"` で犯人を特定 |
-| `P1001: Can't reach database server` | コンテナがまだ healthy でない、もしくは `.env` の `DATABASE_URL` のポートと `docker-compose.yml` の publish ポートが不一致 | healthcheck 完了を待つ / `.env` を確認 |
-| マイグレーションが破綻 | dev 環境で発生する典型 | `docker compose down -v` で DB をリセットしてから `npm run db:migrate:dev` |
+### `prisma generate` が失敗する
+
+`node_modules` を削除してから再インストールしてください。
+
+```bash
+rm -rf node_modules
+npm install
+```
+
+### `P1001: Can't reach database server`
+
+`docker compose ps` で `db` が `healthy` になっているか確認してください。起動直後は `(starting)` のため数秒待つ必要があります。また `.env` の `DATABASE_URL` のポートが `54333` になっているか確認してください。
+
+### `NEXTAUTH_SECRET must be at least 32 chars`
+
+`openssl rand -base64 48` の出力を `.env` の `NEXTAUTH_SECRET` にそのまま貼り付けてください。
+
+### `port is already allocated`
+
+他のプロセスがポートを使用しています。`docker compose down` した上で、以下で使用プロセスを特定してください。
+
+```bash
+lsof -i :54333    # macOS / Linux
+netstat -ano | grep 54333   # Windows
+```
+
+### マイグレーションが破綻した
+
+`docker compose down -v` で DB をリセットしてから `npm run db:migrate:dev` を再実行してください。
+
+### ポート 3000 が使用中
+
+別ポートで起動する場合は、`.env` の `NEXTAUTH_URL` も合わせて変更してください。
+
+```bash
+npm run dev -- -p 3001
+```
+
+---
+
+## 参考
+
+- `.env.example` — 設定可能な環境変数の一覧
+- `prisma/schema.prisma` — データベーススキーマ
+- `package.json` の `scripts` — 利用可能な npm スクリプト一覧

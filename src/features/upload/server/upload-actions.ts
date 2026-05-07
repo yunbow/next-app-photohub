@@ -8,6 +8,7 @@ import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { existsSync } from "fs";
 import { sanitize } from "@/lib/image/sanitize";
+import { R2_ENABLED, uploadPhotoToR2 } from "@/lib/storage/r2";
 
 function logSecurityEvent(event: string, details: Record<string, unknown>) {
   logger.warn({ event, ...details }, "Security event");
@@ -51,6 +52,36 @@ export async function uploadPhoto(
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    const metadata = await sharp(buffer).metadata();
+
+    if (R2_ENABLED) {
+      const processedBuffer = await sanitize(buffer)
+        .resize(2000, 2000, { fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: 90 })
+        .toBuffer();
+
+      const thumbBuffer = await sanitize(buffer)
+        .resize(400, 400, { fit: "cover" })
+        .jpeg({ quality: 80 })
+        .toBuffer();
+
+      const url = await uploadPhotoToR2({
+        userId: session.user.id,
+        buffer: processedBuffer,
+        contentType: "image/jpeg",
+      });
+      const thumbnailUrl = await uploadPhotoToR2({
+        userId: session.user.id,
+        buffer: thumbBuffer,
+        contentType: "image/jpeg",
+        suffix: "thumb",
+      });
+
+      logger.info({ userId: session.user.id, size: file.size }, "Photo uploaded to R2");
+      return { success: true, data: { url, thumbnailUrl, width: metadata.width || 0, height: metadata.height || 0 } };
+    }
+
+    // R2 未設定時: ローカルファイルシステムにフォールバック
     const uploadDir = join(process.cwd(), "public", "uploads", session.user.id);
     if (!existsSync(uploadDir)) {
       await mkdir(uploadDir, { recursive: true });
@@ -59,15 +90,8 @@ export async function uploadPhoto(
     const filename = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
     const filepath = join(uploadDir, filename);
 
-    // `metadata()` reads input only; no EXIF reaches the file system.
-    const metadata = await sharp(buffer).metadata();
-
-    // Main image — sanitize() strips EXIF while preserving orientation.
     await sanitize(buffer)
-      .resize(2000, 2000, {
-        fit: "inside",
-        withoutEnlargement: true,
-      })
+      .resize(2000, 2000, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 90 })
       .toFile(filepath);
 
@@ -75,29 +99,15 @@ export async function uploadPhoto(
     const thumbnailPath = join(uploadDir, thumbnailFilename);
 
     await sanitize(buffer)
-      .resize(400, 400, {
-        fit: "cover",
-      })
+      .resize(400, 400, { fit: "cover" })
       .jpeg({ quality: 80 })
       .toFile(thumbnailPath);
 
     const url = `/uploads/${session.user.id}/${filename}`;
     const thumbnailUrl = `/uploads/${session.user.id}/${thumbnailFilename}`;
 
-    logger.info(
-      { userId: session.user.id, filename, size: file.size },
-      "Photo uploaded"
-    );
-
-    return {
-      success: true,
-      data: {
-        url,
-        thumbnailUrl,
-        width: metadata.width || 0,
-        height: metadata.height || 0,
-      },
-    };
+    logger.info({ userId: session.user.id, filename, size: file.size }, "Photo uploaded");
+    return { success: true, data: { url, thumbnailUrl, width: metadata.width || 0, height: metadata.height || 0 } };
   } catch (error) {
     logger.error({ error }, "Failed to upload photo");
     return { success: false, error: "写真のアップロードに失敗しました" };
@@ -126,13 +136,8 @@ export async function uploadMultiplePhotos(
     const results = [];
 
     for (const file of files) {
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        continue;
-      }
-
-      if (file.size > MAX_FILE_SIZE) {
-        continue;
-      }
+      if (!ALLOWED_TYPES.includes(file.type)) continue;
+      if (file.size > MAX_FILE_SIZE) continue;
 
       const fileFormData = new FormData();
       fileFormData.append("file", file);
@@ -147,11 +152,7 @@ export async function uploadMultiplePhotos(
       return { success: false, error: "アップロードできるファイルがありませんでした" };
     }
 
-    logger.info(
-      { userId: session.user.id, count: results.length },
-      "Multiple photos uploaded"
-    );
-
+    logger.info({ userId: session.user.id, count: results.length }, "Multiple photos uploaded");
     return { success: true, data: results };
   } catch (error) {
     logger.error({ error }, "Failed to upload multiple photos");

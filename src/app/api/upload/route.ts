@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import { R2_ENABLED, uploadToR2 } from "@/lib/storage/r2";
 
 const IMAGE_SIGNATURES: { type: string; ext: string; signatures: number[][] }[] = [
   { type: "image/jpeg", ext: "jpg", signatures: [[0xFF, 0xD8, 0xFF]] },
@@ -38,8 +39,16 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const validatedImage = validateImageMagicNumber(buffer);
     if (!validatedImage) return NextResponse.json({ error: "JPEG、PNG、GIF、WebP形式の画像のみアップロードできます" }, { status: 400 });
-    const extMap: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp" };
-    const fileName = `${session.user.id}-${crypto.randomBytes(8).toString("hex")}.${extMap[validatedImage.type] || "jpg"}`;
+
+    if (R2_ENABLED) {
+      const hash = crypto.createHash("sha1").update(buffer).digest("hex").slice(0, 12);
+      const key = `profiles/${session.user.id}/${hash}.${validatedImage.ext}`;
+      const url = await uploadToR2({ key, body: buffer, contentType: validatedImage.type });
+      return NextResponse.json({ url });
+    }
+
+    // R2 未設定時: ローカルファイルシステムにフォールバック
+    const fileName = `${session.user.id}-${crypto.randomBytes(8).toString("hex")}.${validatedImage.ext}`;
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     await mkdir(uploadDir, { recursive: true });
     await writeFile(path.join(uploadDir, fileName), buffer);

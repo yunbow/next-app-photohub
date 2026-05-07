@@ -47,6 +47,12 @@ const EnvSchema = z
     MAX_FILE_SIZE: z.string().default("10"),
     UPLOAD_DIR: z.string().default("./public/uploads"),
 
+    R2_ACCESS_KEY_ID: optionalString(z.string().min(1)),
+    R2_SECRET_ACCESS_KEY: optionalString(z.string().min(1)),
+    R2_BUCKET_NAME: optionalString(z.string().min(1)),
+    R2_ENDPOINT: optionalString(z.string().min(1)),
+    R2_PUBLIC_URL: optionalString(z.string().min(1)),
+
     NEXT_PUBLIC_APP_URL: optionalUrl(),
   })
   .superRefine((v, ctx) => {
