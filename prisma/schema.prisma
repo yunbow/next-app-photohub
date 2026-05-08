@@ -42,7 +42,27 @@ model User {
   // Report relations
   reports       Report[]  @relation("ReportedBy")
 
+  // Billing
+  subscription  Subscription?
+
   @@map("users")
+}
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  stripePriceId        String?
+  plan                 String    @default("free") // free, basic, premium
+  status               String    @default("active") // active, canceled, past_due, trialing
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@map("subscriptions")
 }
 
 model Account {

@@ -9,6 +9,8 @@ import { join, resolve, relative, sep } from "path";
 import { existsSync } from "fs";
 import { sanitize } from "@/lib/image/sanitize";
 import { R2_ENABLED, uploadPhotoToR2, getObjectBuffer, keyFromPublicUrl } from "@/lib/storage/r2";
+import { getUserPlan } from "@/lib/get-user-plan";
+import { canUsePhotoEditor } from "@/lib/plan-features";
 
 function logSecurityEvent(event: string, details: Record<string, unknown>) {
   logger.warn({ event, ...details }, "Security event");
@@ -75,6 +77,12 @@ export async function saveEditedPhoto(
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_save_edited", { imageUrl });
       return { success: false, error: "認証が必要です" };
+    }
+
+    const plan = await getUserPlan(session.user.id);
+    if (!canUsePhotoEditor(plan)) {
+      logSecurityEvent("plan_restricted_photo_edit", { userId: session.user.id, plan });
+      return { success: false, error: "写真編集はPremiumプラン専用の機能です。" };
     }
 
     const sourceBuffer = await getSourceImageBuffer(imageUrl);

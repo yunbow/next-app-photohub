@@ -77,13 +77,14 @@ OAuth・SMTP は使用しない場合、空欄のままで構いません。片�
 
 ## Docker サービス
 
-本プロジェクトは `docker-compose.yml` で **PostgreSQL** と **MinIO** を管理します。
+本プロジェクトは `docker-compose.yml` で **PostgreSQL**・**MinIO**・**stripe-mock** を管理します。
 
 | サービス | 用途 | ホスト側アクセス先 |
 | --- | --- | --- |
 | `db` | PostgreSQL | `localhost:54333` |
 | `minio` | オブジェクトストレージ（S3 互換） | S3 API: `localhost:9000` |
 | `minio-init` | バケット初期化（1 回のみ実行） | — |
+| `stripe-mock` | Stripe API モック（決済なし） | `http://localhost:12111` |
 
 ### 起動・停止
 
@@ -99,6 +100,68 @@ docker compose down -v    # 完全リセット ⚠ 全データ消失
 ### MinIO コンソール
 
 ブラウザで <http://localhost:9001> を開き、`minioadmin` / `minioadmin` でログインするとバケット内のファイルを GUI で確認できます。
+
+---
+
+## Stripe（サブスクリプション決済）
+
+### ローカル開発: stripe-mock を使う
+
+`docker compose up -d` を実行すると `stripe-mock` が `http://localhost:12111` で起動します。`.env.example` のデフォルト値をそのまま `.env` にコピーすれば追加設定なしで Stripe API 呼び出しが動作します。
+
+```bash
+docker compose up -d        # stripe-mock も一緒に起動
+docker compose ps           # stripe-mock が healthy になるまで確認
+```
+
+**stripe-mock の制約:**
+
+| 動作すること | 動作しないこと |
+| --- | --- |
+| Checkout セッション生成 API | Stripe Checkout 画面へのリダイレクト |
+| Customer Portal セッション生成 API | Stripe Portal 画面へのリダイレクト |
+| Subscription 取得・一覧 API | Webhook 受信（stripe-mock は送信しない） |
+
+> 実際の決済 UI を確認したい場合は、後述する Stripe CLI + テストモードキーを使用してください。
+
+### 本番・統合テスト: Stripe CLI + テストモードキー
+
+実際の Stripe Checkout 画面や Webhook を確認する場合は、Stripe ダッシュボードで取得したテストモードキーを使います。
+
+```bash
+# .env の STRIPE_API_BASE をコメントアウトまたは削除
+# STRIPE_API_BASE=  ← 削除か空にする
+
+# テストモードキーを設定
+STRIPE_SECRET_KEY="sk_test_..." 
+STRIPE_WEBHOOK_SECRET="whsec_..."
+STRIPE_BASIC_PRICE_ID="price_..."
+STRIPE_PREMIUM_PRICE_ID="price_..."
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="pk_test_..."
+```
+
+Webhook をローカルに転送するには Stripe CLI を使います。
+
+```bash
+# Stripe CLI インストール (macOS)
+brew install stripe/stripe-cli/stripe
+
+# Webhook をローカル dev サーバに転送
+stripe listen --forward-to http://localhost:3111/api/stripe/webhook
+```
+
+表示される `whsec_...` を `.env` の `STRIPE_WEBHOOK_SECRET` に設定します。
+
+### 環境変数まとめ
+
+| 変数 | ローカル（stripe-mock）| 本番 / テスト（Stripe CLI）|
+| --- | --- | --- |
+| `STRIPE_SECRET_KEY` | `sk_test_123` | Stripe ダッシュボードの値 |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_test_placeholder` | `stripe listen` が出力する値 |
+| `STRIPE_BASIC_PRICE_ID` | `price_basic_local` | Stripe で作成した Price の ID |
+| `STRIPE_PREMIUM_PRICE_ID` | `price_premium_local` | Stripe で作成した Price の ID |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | `pk_test_123` | Stripe ダッシュボードの値 |
+| `STRIPE_API_BASE` | `http://localhost:12111` | **設定しない**（削除） |
 
 ---
 

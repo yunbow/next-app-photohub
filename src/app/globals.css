@@ -133,6 +133,23 @@
   background-color: var(--card) !important;
 }
 
+/* Shimmer skeleton animation */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 0%,
+    color-mix(in srgb, var(--muted), white 20%) 50%,
+    var(--muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
 /* Respect the user OS "reduce motion" preference.
  * Wildcard reset is the widely-accepted pragma (MDN / a11y-project):
  *   - 0.01ms (not 0ms) keeps animation/transition end-events firing so JS

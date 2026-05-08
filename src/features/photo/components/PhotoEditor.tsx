@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Undo2, RotateCcw } from "lucide-react";
+import { Undo2, RotateCcw, Lock } from "lucide-react";
 import {
   saveEditedPhoto,
   type PhotoEditOperation,
@@ -12,6 +13,7 @@ import {
 interface PhotoEditorProps {
   imageUrl: string;
   onSave: (newUrl: string) => void;
+  isPremium?: boolean;
 }
 
 type FilterName = "grayscale" | "sepia" | "blur" | "sharpen";
@@ -54,7 +56,7 @@ function buildPreviewStyle(operations: PhotoEditOperation[]): React.CSSPropertie
   };
 }
 
-export function PhotoEditor({ imageUrl, onSave }: PhotoEditorProps) {
+export function PhotoEditor({ imageUrl, onSave, isPremium = false }: PhotoEditorProps) {
   const [operations, setOperations] = useState<PhotoEditOperation[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -103,8 +105,24 @@ export function PhotoEditor({ imageUrl, onSave }: PhotoEditorProps) {
 
   return (
     <div className="space-y-4">
+      {/* Premium ロック表示 */}
+      {!isPremium && (
+        <div className="rounded-lg border bg-muted/50 p-6 flex flex-col items-center text-center gap-3">
+          <Lock className="h-8 w-8 text-muted-foreground" />
+          <div>
+            <p className="font-semibold">Premiumプランで利用可能</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              写真編集（フィルター・回転）はPremiumプラン専用の機能です。
+            </p>
+          </div>
+          <Button asChild size="sm">
+            <Link href="/settings/billing">プランをアップグレード</Link>
+          </Button>
+        </div>
+      )}
+
       {/* Preview — 実際のサーバ画像ではなく元画像を CSS 加工してリアルタイム表示 */}
-      <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-100">
+      <div className={`relative aspect-video w-full overflow-hidden rounded-lg bg-gray-100 ${!isPremium ? "opacity-40 pointer-events-none" : ""}`}>
         <img
           src={imageUrl}
           alt="編集プレビュー"
@@ -132,11 +150,11 @@ export function PhotoEditor({ imageUrl, onSave }: PhotoEditorProps) {
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className={`space-y-2 ${!isPremium ? "opacity-40 pointer-events-none" : ""}`}>
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => addFilter("grayscale")}
-            disabled={isSaving}
+            disabled={isSaving || !isPremium}
             variant="outline"
             size="sm"
           >

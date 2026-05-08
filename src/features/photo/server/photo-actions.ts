@@ -11,6 +11,8 @@ import {
   type CreatePhotoInput,
   type UpdatePhotoInput,
 } from "../schema/photo-schema";
+import { getUserPlan } from "@/lib/get-user-plan";
+import { canUseNonPublicVisibility, getMonthlyPhotoLimit } from "@/lib/plan-features";
 
 function logSecurityEvent(event: string, details: Record<string, unknown>) {
   logger.warn({ event, ...details }, "Security event");
@@ -37,6 +39,29 @@ export async function createPhoto(
 
     const validated = CreatePhotoSchema.parse(input);
 
+    const plan = await getUserPlan(session.user.id);
+
+    // 月間アップロード上限チェック
+    const limit = getMonthlyPhotoLimit(plan);
+    if (limit !== null) {
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+      const monthlyCount = await prisma.photo.count({
+        where: { userId: session.user.id, createdAt: { gte: startOfMonth } },
+      });
+      if (monthlyCount >= limit) {
+        return {
+          success: false,
+          error: `月間アップロード上限（${limit}枚）に達しました。プランをアップグレードしてください。`,
+        };
+      }
+    }
+
+    // 公開設定の制限: Freeプランはパブリックのみ
+    const visibility =
+      !canUseNonPublicVisibility(plan) ? "public" : validated.visibility;
+
     const photo = await prisma.photo.create({
       data: {
         caption: validated.caption || null,
@@ -47,7 +72,7 @@ export async function createPhoto(
         latitude: validated.latitude || null,
         longitude: validated.longitude || null,
         location: validated.location || null,
-        visibility: validated.visibility,
+        visibility,
         userId: session.user.id,
         ...(validated.tagIds && validated.tagIds.length > 0 && {
           tags: {
@@ -96,6 +121,17 @@ export async function updatePhoto(input: UpdatePhotoInput): Promise<ActionResult
         ownerId: photo.userId,
       });
       return { success: false, error: "この写真を更新する権限がありません" };
+    }
+
+    // 公開設定の制限: Freeプランはパブリックのみ
+    if (validated.visibility && validated.visibility !== "public") {
+      const plan = await getUserPlan(session.user.id);
+      if (!canUseNonPublicVisibility(plan)) {
+        return {
+          success: false,
+          error: "フォロワー限定・非公開設定はBasic以上のプランで利用できます。",
+        };
+      }
     }
 
     await prisma.photo.update({
