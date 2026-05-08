@@ -31,7 +31,7 @@ export async function createTag(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_tag_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreateTagSchema.parse(input);
@@ -55,7 +55,7 @@ export async function createTag(
     return { success: true, data: { id: tag.id, name: tag.name } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create tag");
-    return { success: false, error: "タグの作成に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "タグの作成に失敗しました" } };
   }
 }
 

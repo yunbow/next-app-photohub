@@ -46,7 +46,7 @@ export function PhotosContent({ photos, isPremium = false }: PhotosContentProps)
     setIsDeleting(false);
     setDeleteTarget(null);
     if (result.success) { toast.success("写真を削除しました"); router.refresh(); }
-    else { toast.error(result.error); }
+    else { toast.error(result.error.message); }
   };
 
   const handleEditSave = (newUrl: string) => {

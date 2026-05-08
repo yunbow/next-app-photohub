@@ -30,7 +30,7 @@ export async function updateProfile(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_profile_update", {});
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = UpdateProfileSchema.parse(input);
@@ -52,7 +52,7 @@ export async function updateProfile(
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, input }, "Failed to update profile");
-    return { success: false, error: "プロフィールの更新に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "プロフィールの更新に失敗しました" } };
   }
 }
 

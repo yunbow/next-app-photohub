@@ -33,20 +33,20 @@ export async function uploadPhoto(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_upload", {});
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const file = formData.get("file") as File;
     if (!file) {
-      return { success: false, error: "ファイルが選択されていません" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "ファイルが選択されていません" } };
     }
 
     if (!ALLOWED_TYPES.includes(file.type)) {
-      return { success: false, error: "サポートされていないファイル形式です" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "サポートされていないファイル形式です" } };
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      return { success: false, error: "ファイルサイズが大きすぎます（最大10MB）" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "ファイルサイズが大きすぎます（最大10MB）" } };
     }
 
     const bytes = await file.arrayBuffer();
@@ -110,7 +110,7 @@ export async function uploadPhoto(
     return { success: true, data: { url, thumbnailUrl, width: metadata.width || 0, height: metadata.height || 0 } };
   } catch (error) {
     logger.error({ error }, "Failed to upload photo");
-    return { success: false, error: "写真のアップロードに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "写真のアップロードに失敗しました" } };
   }
 }
 
@@ -121,16 +121,16 @@ export async function uploadMultiplePhotos(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_upload_multiple", {});
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const files = formData.getAll("files") as File[];
     if (!files || files.length === 0) {
-      return { success: false, error: "ファイルが選択されていません" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "ファイルが選択されていません" } };
     }
 
     if (files.length > 10) {
-      return { success: false, error: "一度にアップロードできるのは10枚までです" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "一度にアップロードできるのは10枚までです" } };
     }
 
     const results = [];
@@ -149,13 +149,13 @@ export async function uploadMultiplePhotos(
     }
 
     if (results.length === 0) {
-      return { success: false, error: "アップロードできるファイルがありませんでした" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "アップロードできるファイルがありませんでした" } };
     }
 
     logger.info({ userId: session.user.id, count: results.length }, "Multiple photos uploaded");
     return { success: true, data: results };
   } catch (error) {
     logger.error({ error }, "Failed to upload multiple photos");
-    return { success: false, error: "写真のアップロードに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "写真のアップロードに失敗しました" } };
   }
 }

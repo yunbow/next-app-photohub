@@ -34,7 +34,7 @@ export async function createPhoto(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_photo_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreatePhotoSchema.parse(input);
@@ -53,7 +53,7 @@ export async function createPhoto(
       if (monthlyCount >= limit) {
         return {
           success: false,
-          error: `月間アップロード上限（${limit}枚）に達しました。プランをアップグレードしてください。`,
+          error: { code: 'FORBIDDEN', message: `月間アップロード上限（${limit}枚）に達しました。プランをアップグレードしてください。` },
         };
       }
     }
@@ -91,7 +91,7 @@ export async function createPhoto(
     return { success: true, data: { id: photo.id } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create photo");
-    return { success: false, error: "写真の投稿に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "写真の投稿に失敗しました" } };
   }
 }
 
@@ -100,7 +100,7 @@ export async function updatePhoto(input: UpdatePhotoInput): Promise<ActionResult
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_photo_update", { photoId: input.id });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = UpdatePhotoSchema.parse(input);
@@ -111,7 +111,7 @@ export async function updatePhoto(input: UpdatePhotoInput): Promise<ActionResult
     });
 
     if (!photo) {
-      return { success: false, error: "写真が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "写真が見つかりません" } };
     }
 
     if (photo.userId !== session.user.id) {
@@ -120,7 +120,7 @@ export async function updatePhoto(input: UpdatePhotoInput): Promise<ActionResult
         userId: session.user.id,
         ownerId: photo.userId,
       });
-      return { success: false, error: "この写真を更新する権限がありません" };
+      return { success: false, error: { code: 'FORBIDDEN', message: "この写真を更新する権限がありません" } };
     }
 
     // 公開設定の制限: Freeプランはパブリックのみ
@@ -129,7 +129,7 @@ export async function updatePhoto(input: UpdatePhotoInput): Promise<ActionResult
       if (!canUseNonPublicVisibility(plan)) {
         return {
           success: false,
-          error: "フォロワー限定・非公開設定はBasic以上のプランで利用できます。",
+          error: { code: 'FORBIDDEN', message: "フォロワー限定・非公開設定はBasic以上のプランで利用できます。" },
         };
       }
     }
@@ -161,7 +161,7 @@ export async function updatePhoto(input: UpdatePhotoInput): Promise<ActionResult
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, input }, "Failed to update photo");
-    return { success: false, error: "写真の更新に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "写真の更新に失敗しました" } };
   }
 }
 
@@ -170,7 +170,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_photo_delete", { photoId: id });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     // IDOR protection: Check ownership
@@ -179,7 +179,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
     });
 
     if (!photo) {
-      return { success: false, error: "写真が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "写真が見つかりません" } };
     }
 
     if (photo.userId !== session.user.id) {
@@ -188,7 +188,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
         userId: session.user.id,
         ownerId: photo.userId,
       });
-      return { success: false, error: "この写真を削除する権限がありません" };
+      return { success: false, error: { code: 'FORBIDDEN', message: "この写真を削除する権限がありません" } };
     }
 
     await prisma.photo.delete({
@@ -202,7 +202,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, photoId: id }, "Failed to delete photo");
-    return { success: false, error: "写真の削除に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "写真の削除に失敗しました" } };
   }
 }
 

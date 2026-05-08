@@ -47,7 +47,7 @@ export function ProfileEditForm({ user }: Props) {
       const { url } = await response.json();
       const result = await updateProfileImageAction(url);
       if (result.success) { setImagePreview(url); await update(); toast.success(t("profile.imageUpdated")); router.refresh(); }
-      else { toast.error(result.error); setImagePreview(user.image); }
+      else { toast.error(result.error.message); setImagePreview(user.image); }
     } catch (error) { toast.error(error instanceof Error ? error.message : "アップロードに失敗しました"); setImagePreview(user.image); }
     finally { setIsUploading(false); }
   };
@@ -57,7 +57,7 @@ export function ProfileEditForm({ user }: Props) {
     setIsSubmitting(true);
     const result = await updateProfileAction({ name, username });
     if (result.success) { await update(); toast.success(t("profile.updated")); router.push(`/users/${user.id}`); }
-    else { toast.error(result.error); setIsSubmitting(false); }
+    else { toast.error(result.error.message); setIsSubmitting(false); }
   };
 
   return (

@@ -13,7 +13,7 @@ export async function changePasswordAction(
   try {
     const session = await auth();
     if (!session?.user?.id) {
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const parsed = ChangePasswordSchema.safeParse({
@@ -22,19 +22,19 @@ export async function changePasswordAction(
       confirmPassword: formData.get("confirmPassword"),
     });
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0].message };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0].message } };
     }
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
     });
     if (!user || !user.password) {
-      return { success: false, error: "パスワードの変更に失敗しました" };
+      return { success: false, error: { code: 'INTERNAL_ERROR', message: "パスワードの変更に失敗しました" } };
     }
 
     const isValid = await bcrypt.compare(parsed.data.currentPassword, user.password);
     if (!isValid) {
-      return { success: false, error: "現在のパスワードが正しくありません" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "現在のパスワードが正しくありません" } };
     }
 
     const hashed = await bcrypt.hash(parsed.data.newPassword, 10);
@@ -46,6 +46,6 @@ export async function changePasswordAction(
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error }, "Change password error");
-    return { success: false, error: "パスワードの変更に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "パスワードの変更に失敗しました" } };
   }
 }

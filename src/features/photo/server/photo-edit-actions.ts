@@ -76,18 +76,18 @@ export async function saveEditedPhoto(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_save_edited", { imageUrl });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const plan = await getUserPlan(session.user.id);
     if (!canUsePhotoEditor(plan)) {
       logSecurityEvent("plan_restricted_photo_edit", { userId: session.user.id, plan });
-      return { success: false, error: "写真編集はPremiumプラン専用の機能です。" };
+      return { success: false, error: { code: 'FORBIDDEN', message: "写真編集はPremiumプラン専用の機能です。" } };
     }
 
     const sourceBuffer = await getSourceImageBuffer(imageUrl);
     if (!sourceBuffer) {
-      return { success: false, error: "画像が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "画像が見つかりません" } };
     }
 
     let image = sanitize(sourceBuffer);
@@ -123,7 +123,7 @@ export async function saveEditedPhoto(
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl }, "Failed to save edited photo");
-    return { success: false, error: "編集の保存に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "編集の保存に失敗しました" } };
   }
 }
 
@@ -135,12 +135,12 @@ export async function applyFilter(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_filter_apply", { imageUrl, filter });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const sourceBuffer = await getSourceImageBuffer(imageUrl);
     if (!sourceBuffer) {
-      return { success: false, error: "画像が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "画像が見つかりません" } };
     }
 
     let image = sanitize(sourceBuffer);
@@ -158,7 +158,7 @@ export async function applyFilter(
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl, filter }, "Failed to apply filter");
-    return { success: false, error: "フィルターの適用に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "フィルターの適用に失敗しました" } };
   }
 }
 
@@ -173,12 +173,12 @@ export async function cropImage(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_crop", { imageUrl });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const sourceBuffer = await getSourceImageBuffer(imageUrl);
     if (!sourceBuffer) {
-      return { success: false, error: "画像が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "画像が見つかりません" } };
     }
 
     const outputBuffer = await sanitize(sourceBuffer)
@@ -191,7 +191,7 @@ export async function cropImage(
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl }, "Failed to crop image");
-    return { success: false, error: "画像のトリミングに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "画像のトリミングに失敗しました" } };
   }
 }
 
@@ -203,12 +203,12 @@ export async function rotateImage(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_rotate", { imageUrl });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const sourceBuffer = await getSourceImageBuffer(imageUrl);
     if (!sourceBuffer) {
-      return { success: false, error: "画像が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "画像が見つかりません" } };
     }
 
     const outputBuffer = await sharp(sourceBuffer).rotate(angle).jpeg({ quality: 90 }).toBuffer();
@@ -217,7 +217,7 @@ export async function rotateImage(
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl, angle }, "Failed to rotate image");
-    return { success: false, error: "画像の回転に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "画像の回転に失敗しました" } };
   }
 }
 
@@ -230,12 +230,12 @@ export async function resizeImage(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_resize", { imageUrl });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const sourceBuffer = await getSourceImageBuffer(imageUrl);
     if (!sourceBuffer) {
-      return { success: false, error: "画像が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "画像が見つかりません" } };
     }
 
     const outputBuffer = await sanitize(sourceBuffer)
@@ -251,6 +251,6 @@ export async function resizeImage(
     return { success: true, data: { url } };
   } catch (error) {
     logger.error({ error, imageUrl, width, height }, "Failed to resize image");
-    return { success: false, error: "画像のリサイズに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "画像のリサイズに失敗しました" } };
   }
 }

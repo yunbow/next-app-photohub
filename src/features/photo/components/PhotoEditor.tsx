@@ -94,7 +94,7 @@ export function PhotoEditor({ imageUrl, onSave, isPremium = false }: PhotoEditor
         setOperations([]);
         toast.success("編集を保存しました");
       } else {
-        toast.error(!result.success ? result.error : "保存に失敗しました");
+        toast.error(!result.success ? result.error.message : "保存に失敗しました");
       }
     } catch {
       toast.error("エラーが発生しました");

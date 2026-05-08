@@ -30,7 +30,7 @@ export async function createReaction(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_reaction_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreateReactionSchema.parse(input);
@@ -40,7 +40,7 @@ export async function createReaction(
     });
 
     if (!photo) {
-      return { success: false, error: "写真が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "写真が見つかりません" } };
     }
 
     const existing = await prisma.reaction.findUnique({
@@ -54,7 +54,7 @@ export async function createReaction(
     });
 
     if (existing) {
-      return { success: false, error: "既にこのリアクションをしています" };
+      return { success: false, error: { code: 'CONFLICT', message: "既にこのリアクションをしています" } };
     }
 
     const reaction = await prisma.reaction.create({
@@ -75,7 +75,7 @@ export async function createReaction(
     return { success: true, data: { id: reaction.id } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create reaction");
-    return { success: false, error: "リアクションに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "リアクションに失敗しました" } };
   }
 }
 
@@ -84,7 +84,7 @@ export async function deleteReaction(photoId: string, type: string): Promise<Act
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_reaction_delete", { photoId, type });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const reaction = await prisma.reaction.findUnique({
@@ -98,7 +98,7 @@ export async function deleteReaction(photoId: string, type: string): Promise<Act
     });
 
     if (!reaction) {
-      return { success: false, error: "リアクションが見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "リアクションが見つかりません" } };
     }
 
     await prisma.reaction.delete({
@@ -118,6 +118,6 @@ export async function deleteReaction(photoId: string, type: string): Promise<Act
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, photoId, type }, "Failed to delete reaction");
-    return { success: false, error: "リアクションの削除に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "リアクションの削除に失敗しました" } };
   }
 }

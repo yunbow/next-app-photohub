@@ -9,7 +9,7 @@ export async function deleteAccountAction(): Promise<ActionResult> {
   try {
     const session = await auth();
     if (!session?.user?.id) {
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     await prisma.user.delete({
@@ -19,6 +19,6 @@ export async function deleteAccountAction(): Promise<ActionResult> {
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error }, "Delete account error");
-    return { success: false, error: "アカウントの削除に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "アカウントの削除に失敗しました" } };
   }
 }

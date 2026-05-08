@@ -24,7 +24,7 @@ export default function PasswordChangePage() {
     formData.append("confirmPassword", data.confirmPassword);
     const result = await changePasswordAction(formData);
     if (result.success) { toast.success("パスワードを変更しました"); reset(); }
-    else { toast.error(result.error); }
+    else { toast.error(result.error.message); }
     setIsLoading(false);
   };
 

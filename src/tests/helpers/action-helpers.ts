@@ -1,9 +1,6 @@
 import { expect, vi, type Mock } from "vitest";
 import type { Session } from "next-auth";
-
-type ActionResult<T> =
-  | { success: true; data: T }
-  | { success: false; error: { code: string; message?: string; fieldErrors?: Record<string, string[]> } };
+import type { ActionResult } from "@/lib/types/action-result";
 
 export function expectSuccess<T>(
   result: ActionResult<T>,

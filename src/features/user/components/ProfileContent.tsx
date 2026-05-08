@@ -45,7 +45,7 @@ export function ProfileContent({ user, isOwnProfile, currentUserId }: Props) {
           setFollowing(false);
           setFollowerCount((n) => n - 1);
         } else {
-          toast.error(result.error ?? "フォロー解除に失敗しました");
+          toast.error(result.error.message);
         }
       } else {
         const result = await createFollow({ followingId: user.id });
@@ -53,7 +53,7 @@ export function ProfileContent({ user, isOwnProfile, currentUserId }: Props) {
           setFollowing(true);
           setFollowerCount((n) => n + 1);
         } else {
-          toast.error(result.error ?? "フォローに失敗しました");
+          toast.error(result.error.message);
         }
       }
     });

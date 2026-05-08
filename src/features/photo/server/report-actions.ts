@@ -30,7 +30,7 @@ export async function createReport(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_report_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreateReportSchema.parse(input);
@@ -40,7 +40,7 @@ export async function createReport(
     });
 
     if (!photo) {
-      return { success: false, error: "写真が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "写真が見つかりません" } };
     }
 
     const report = await prisma.report.create({
@@ -60,7 +60,7 @@ export async function createReport(
     return { success: true, data: { id: report.id } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create report");
-    return { success: false, error: "通報に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "通報に失敗しました" } };
   }
 }
 
@@ -112,7 +112,7 @@ export async function updateReportStatus(
     const session = await getSession();
     if (!session?.user?.isAdmin) {
       logSecurityEvent("unauthorized_report_update", { reportId, userId: session?.user?.id });
-      return { success: false, error: "管理者権限が必要です" };
+      return { success: false, error: { code: 'FORBIDDEN', message: "管理者権限が必要です" } };
     }
 
     await prisma.report.update({
@@ -126,6 +126,6 @@ export async function updateReportStatus(
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, reportId, status }, "Failed to update report status");
-    return { success: false, error: "ステータスの更新に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "ステータスの更新に失敗しました" } };
   }
 }

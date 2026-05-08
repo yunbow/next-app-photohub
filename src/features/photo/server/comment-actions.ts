@@ -30,7 +30,7 @@ export async function createComment(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_comment_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreateCommentSchema.parse(input);
@@ -41,7 +41,7 @@ export async function createComment(
     });
 
     if (!photo) {
-      return { success: false, error: "写真が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "写真が見つかりません" } };
     }
 
     // Check if parent comment exists (if provided)
@@ -51,7 +51,7 @@ export async function createComment(
       });
 
       if (!parentComment || parentComment.photoId !== validated.photoId) {
-        return { success: false, error: "親コメントが見つかりません" };
+        return { success: false, error: { code: 'NOT_FOUND', message: "親コメントが見つかりません" } };
       }
     }
 
@@ -74,7 +74,7 @@ export async function createComment(
     return { success: true, data: { id: comment.id } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create comment");
-    return { success: false, error: "コメントの投稿に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "コメントの投稿に失敗しました" } };
   }
 }
 
@@ -83,7 +83,7 @@ export async function deleteComment(id: string): Promise<ActionResult> {
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_comment_delete", { commentId: id });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     // IDOR protection: Check ownership
@@ -92,7 +92,7 @@ export async function deleteComment(id: string): Promise<ActionResult> {
     });
 
     if (!comment) {
-      return { success: false, error: "コメントが見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "コメントが見つかりません" } };
     }
 
     if (comment.userId !== session.user.id) {
@@ -101,7 +101,7 @@ export async function deleteComment(id: string): Promise<ActionResult> {
         userId: session.user.id,
         ownerId: comment.userId,
       });
-      return { success: false, error: "このコメントを削除する権限がありません" };
+      return { success: false, error: { code: 'FORBIDDEN', message: "このコメントを削除する権限がありません" } };
     }
 
     await prisma.comment.delete({
@@ -115,6 +115,6 @@ export async function deleteComment(id: string): Promise<ActionResult> {
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, commentId: id }, "Failed to delete comment");
-    return { success: false, error: "コメントの削除に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "コメントの削除に失敗しました" } };
   }
 }

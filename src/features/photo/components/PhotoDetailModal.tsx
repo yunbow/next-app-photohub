@@ -76,7 +76,7 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
           setLiked(false);
           setLikeCount((n) => n - 1);
         } else {
-          toast.error(result.error);
+          toast.error(result.error.message);
         }
       } else {
         const result = await createLike({ photoId: photo.id });
@@ -84,7 +84,7 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
           setLiked(true);
           setLikeCount((n) => n + 1);
         } else {
-          toast.error(result.error);
+          toast.error(result.error.message);
         }
       }
     });
@@ -114,7 +114,7 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
           commentsEndRef.current?.scrollIntoView({ behavior: "smooth" });
         }, 50);
       } else {
-        toast.error(result.error);
+        toast.error(result.error.message);
       }
     });
   };

@@ -28,7 +28,7 @@ export default function AccountSettingsPage() {
       toast.success("アカウントを削除しました");
       await signOut({ callbackUrl: "/" });
     } else {
-      toast.error(result.error);
+      toast.error(result.error.message);
       setIsDeleting(false);
     }
   };

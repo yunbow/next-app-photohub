@@ -23,7 +23,7 @@ export function FavoritesContent({ likes }: { likes: Like[] }) {
   const handleUnlike = async (photoId: string) => {
     const result = await deleteLike(photoId);
     if (result.success) { toast.success("いいねを取り消しました"); router.refresh(); }
-    else { toast.error(result.error); }
+    else { toast.error(result.error.message); }
   };
 
   return (

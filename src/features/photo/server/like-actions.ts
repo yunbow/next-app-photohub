@@ -30,7 +30,7 @@ export async function createLike(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_like_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreateLikeSchema.parse(input);
@@ -41,7 +41,7 @@ export async function createLike(
     });
 
     if (!photo) {
-      return { success: false, error: "写真が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "写真が見つかりません" } };
     }
 
     // Check if already liked
@@ -55,7 +55,7 @@ export async function createLike(
     });
 
     if (existing) {
-      return { success: false, error: "既にいいねしています" };
+      return { success: false, error: { code: 'CONFLICT', message: "既にいいねしています" } };
     }
 
     const like = await prisma.like.create({
@@ -75,7 +75,7 @@ export async function createLike(
     return { success: true, data: { id: like.id } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create like");
-    return { success: false, error: "いいねに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "いいねに失敗しました" } };
   }
 }
 
@@ -84,7 +84,7 @@ export async function deleteLike(photoId: string): Promise<ActionResult> {
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_like_delete", { photoId });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     // IDOR protection: Only delete own like
@@ -98,7 +98,7 @@ export async function deleteLike(photoId: string): Promise<ActionResult> {
     });
 
     if (!like) {
-      return { success: false, error: "いいねが見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "いいねが見つかりません" } };
     }
 
     await prisma.like.delete({
@@ -117,6 +117,6 @@ export async function deleteLike(photoId: string): Promise<ActionResult> {
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, photoId }, "Failed to delete like");
-    return { success: false, error: "いいねの削除に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "いいねの削除に失敗しました" } };
   }
 }

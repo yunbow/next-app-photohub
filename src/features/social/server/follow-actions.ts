@@ -30,13 +30,13 @@ export async function createFollow(
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_follow_create", { input });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const validated = CreateFollowSchema.parse(input);
 
     if (validated.followingId === session.user.id) {
-      return { success: false, error: "自分自身をフォローすることはできません" };
+      return { success: false, error: { code: 'VALIDATION_ERROR', message: "自分自身をフォローすることはできません" } };
     }
 
     const targetUser = await prisma.user.findUnique({
@@ -44,7 +44,7 @@ export async function createFollow(
     });
 
     if (!targetUser) {
-      return { success: false, error: "ユーザーが見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "ユーザーが見つかりません" } };
     }
 
     const existing = await prisma.follow.findUnique({
@@ -57,7 +57,7 @@ export async function createFollow(
     });
 
     if (existing) {
-      return { success: false, error: "既にフォローしています" };
+      return { success: false, error: { code: 'CONFLICT', message: "既にフォローしています" } };
     }
 
     const follow = await prisma.follow.create({
@@ -77,7 +77,7 @@ export async function createFollow(
     return { success: true, data: { id: follow.id } };
   } catch (error) {
     logger.error({ error, input }, "Failed to create follow");
-    return { success: false, error: "フォローに失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "フォローに失敗しました" } };
   }
 }
 
@@ -86,7 +86,7 @@ export async function deleteFollow(followingId: string): Promise<ActionResult> {
     const session = await getSession();
     if (!session?.user?.id) {
       logSecurityEvent("unauthorized_follow_delete", { followingId });
-      return { success: false, error: "認証が必要です" };
+      return { success: false, error: { code: 'UNAUTHORIZED', message: "認証が必要です" } };
     }
 
     const follow = await prisma.follow.findUnique({
@@ -99,7 +99,7 @@ export async function deleteFollow(followingId: string): Promise<ActionResult> {
     });
 
     if (!follow) {
-      return { success: false, error: "フォロー関係が見つかりません" };
+      return { success: false, error: { code: 'NOT_FOUND', message: "フォロー関係が見つかりません" } };
     }
 
     await prisma.follow.delete({
@@ -118,7 +118,7 @@ export async function deleteFollow(followingId: string): Promise<ActionResult> {
     return { success: true, data: undefined };
   } catch (error) {
     logger.error({ error, followingId }, "Failed to delete follow");
-    return { success: false, error: "フォロー解除に失敗しました" };
+    return { success: false, error: { code: 'INTERNAL_ERROR', message: "フォロー解除に失敗しました" } };
   }
 }
 
