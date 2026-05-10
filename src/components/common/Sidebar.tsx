@@ -8,7 +8,9 @@ import { ChevronLeft, ChevronRight, LayoutDashboard, LogOut } from "lucide-react
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/common/BrandLogo";
+import type { PlanId } from "@/lib/plans";
 import {
   Dialog,
   DialogContent,
@@ -45,10 +47,13 @@ const getNavItems = (userId?: string): NavItem[] => [
 
 type UserStats = { followers: number; following: number };
 
+const PLAN_LABELS: Record<PlanId, string> = { free: "Free", basic: "Basic", premium: "Premium" };
+
 export function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [userStats, setUserStats] = useState<UserStats | null>(null);
+  const [userPlan, setUserPlan] = useState<PlanId>("free");
   const pathname = usePathname();
   const { data: session } = useSession();
   const { t } = useTranslations();
@@ -61,6 +66,9 @@ export function Sidebar() {
           followers: user._count.followers,
           following: user._count.following,
         });
+        const sub = user.subscription;
+        const plan: PlanId = !sub || sub.status === "canceled" ? "free" : (sub.plan as PlanId);
+        setUserPlan(plan);
       }
     });
   }, [session?.user?.id]);
@@ -158,9 +166,17 @@ export function Sidebar() {
               </Avatar>
               {!isCollapsed && (
                 <div className="flex-1 overflow-hidden">
-                  <p className="text-sm font-medium truncate">
-                    {session.user?.name || t("common.nameNotSet")}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-medium truncate">
+                      {session.user?.name || t("common.nameNotSet")}
+                    </p>
+                    <Badge
+                      variant={userPlan === "free" ? "secondary" : "default"}
+                      className="text-[10px] px-1.5 py-0 shrink-0"
+                    >
+                      {PLAN_LABELS[userPlan]}
+                    </Badge>
+                  </div>
                   <p className="text-xs text-muted-foreground truncate">
                     {session.user?.email}
                   </p>

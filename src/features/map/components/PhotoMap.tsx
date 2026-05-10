@@ -17,7 +17,7 @@ interface PhotoMapProps {
   onPhotoClick?: (photoId: string) => void;
 }
 
-export function PhotoMap({ photos, center, zoom = 10, onPhotoClick }: PhotoMapProps) {
+export function PhotoMap({ photos, center, zoom = 10, onPhotoClick: _onPhotoClick }: PhotoMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

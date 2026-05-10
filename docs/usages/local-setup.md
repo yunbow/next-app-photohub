@@ -23,13 +23,15 @@ git clone <repository-url> next-app-photohub
 cd next-app-photohub
 npm install
 cp .env.example .env        # 環境変数を設定（後述）
-docker compose up -d        # PostgreSQL + MinIO を起動
+docker compose up -d        # PostgreSQL + MinIO + stripe-mock を起動
 npm run db:migrate:dev      # マイグレーション適用
-npm run db:seed             # テストデータ投入（任意）
+npm run db:seed             # テストデータ投入（picsum.photos→R2 に画像をアップロード）
 npm run dev                 # 開発サーバ起動
 ```
 
 ブラウザで <http://localhost:3000> を開いて動作確認します。
+
+> **注意**: `npm run db:seed` は picsum.photos から画像を取得し R2/MinIO にアップロードするため、事前に R2 環境変数 4 つ以上をセットしておく必要があります（後述の「オブジェクトストレージ」セクション）。
 
 ---
 
@@ -67,7 +69,9 @@ openssl rand -base64 48
 | `R2_ENDPOINT` | `http://localhost:9000` |
 | `R2_PUBLIC_URL` | `http://localhost:9000/photohub` |
 
-4 変数がすべてセットされると `R2_ENABLED=true` になり、画像は MinIO（本番では Cloudflare R2）に保存されます。未設定の場合は `public/uploads/` ローカルにフォールバックします。
+4 変数 (`R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET_NAME` / `R2_ENDPOINT`) がすべてセットされると `R2_ENABLED=true` になり、画像は MinIO（本番では Cloudflare R2）に保存されます。未設定の場合は `public/uploads/` ローカルにフォールバックしますが、**`npm run db:seed`（dev seed）は R2 必須** で、未設定だと起動時にエラーで停止します。
+
+また CSP (`src/middleware.ts`) は `R2_PUBLIC_URL` のオリジンを自動で `img-src` に追加します。R2 設定変更後はブラウザをリロードしてください。
 
 ### その他のオプション項目
 
@@ -185,6 +189,16 @@ docker compose exec db psql -U app -d app       # psql で直接操作
 
 ### DB のリセット手順
 
+Prisma の標準コマンドでテーブル drop → 全マイグレーション再適用 → seed 実行までを一発で行います。
+
+```bash
+npx prisma migrate reset --force
+```
+
+> **AI エージェントから実行する場合**: Prisma 6 以降、AI 経由の `migrate reset` は安全のため明示同意が要求されます。`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` 環境変数にユーザの承諾文言を渡して再実行してください。
+
+ボリュームから完全に作り直したい場合（PostgreSQL 自体をリセット）:
+
 ```bash
 docker compose down -v
 docker compose up -d
@@ -208,23 +222,27 @@ npm run db:seed
 
 ### 開発用ログインアカウント
 
-`npm run db:seed` を実行後に使えます。
+`npm run db:seed` を実行後に使えます。プランは Subscription にひもづきます（決済機能の確認用）。
 
-| ユーザー | メールアドレス | パスワード |
-| --- | --- | --- |
-| Alice | `alice@example.com` | `password123` |
-| Bob | `bob@example.com` | `password123` |
+| ユーザー | メールアドレス | パスワード | プラン |
+| --- | --- | --- | --- |
+| Alice | `alice@example.com` | `password123` | premium |
+| Bob | `bob@example.com` | `password123` | free |
+| Charlie | `charlie@example.com` | `password123` | basic |
 
 ### 投入されるデータ
 
 | 種類 | 内容 |
 | --- | --- |
 | タグ | `nature` `city` `portrait` `travel` `food` `architecture` `sunset` `street` |
-| ユーザー | Alice、Bob の 2 名 |
-| 写真 | 各ユーザー 3 枚（計 6 枚）、タグ付き |
-| コメント | 互いの写真に合計 4 件 |
-| いいね | 互いの写真に合計 4 件 |
-| フォロー | Alice ↔ Bob の相互フォロー |
+| ユーザー | Alice (premium) / Bob (free) / Charlie (basic) の 3 名 |
+| 写真 | 各ユーザー 3 枚（計 9 枚）、タグ付き |
+| コメント | 合計 8 件 |
+| いいね | 合計 8 件 |
+| フォロー | 3 名すべての相互フォロー（合計 6 件） |
+| 画像本体 | picsum.photos から取得し R2/MinIO の `photos/{userId}/seed-{key}.jpg` にアップロード |
+
+> 写真 URL は DB 上では `R2_PUBLIC_URL` 配下の R2/MinIO URL になります。再 seed しても既存レコードは検出して再アップロードを skip するため冪等です。
 
 ---
 

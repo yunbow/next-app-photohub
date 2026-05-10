@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type BrowserContext } from '@playwright/test'
 
 test.describe('IDOR（Insecure Direct Object Reference）対策テスト', () => {
-  let user1Context: any
-  let user2Context: any
+  let user1Context: BrowserContext
+  let user2Context: BrowserContext
   let user1PhotoId: string
 
   test.beforeAll(async ({ browser }) => {

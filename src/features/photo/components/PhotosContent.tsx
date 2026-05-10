@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Pagination } from "@/components/ui/pagination";
 import { deletePhoto } from "@/features/photo/server/photo-actions";
 import { PhotoDetailModal } from "@/features/photo/components/PhotoDetailModal";
 import { PhotoEditor } from "@/features/photo/components/PhotoEditor";
@@ -22,10 +24,21 @@ const visibilityLabels: Record<string, string> = { public: "公開", followers: 
 
 interface PhotosContentProps {
   photos: Photo[];
+  total: number;
+  currentPage: number;
+  pageSize: number;
+  baseHref: string;
   isPremium?: boolean;
 }
 
-export function PhotosContent({ photos, isPremium = false }: PhotosContentProps) {
+export function PhotosContent({
+  photos,
+  total,
+  currentPage,
+  pageSize,
+  baseHref,
+  isPremium = false,
+}: PhotosContentProps) {
   const router = useRouter();
   const [filter, setFilter] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -49,7 +62,7 @@ export function PhotosContent({ photos, isPremium = false }: PhotosContentProps)
     else { toast.error(result.error.message); }
   };
 
-  const handleEditSave = (newUrl: string) => {
+  const handleEditSave = (_newUrl: string) => {
     toast.success("編集を保存しました");
     setEditTarget(null);
     router.refresh();
@@ -59,11 +72,11 @@ export function PhotosContent({ photos, isPremium = false }: PhotosContentProps)
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">マイ写真</h1>
-        <p className="text-sm text-muted-foreground">{photos.length}枚</p>
+        <p className="text-sm text-muted-foreground">全 {total}枚</p>
       </div>
 
       <Input
-        placeholder="キャプション、場所で検索..."
+        placeholder="このページ内をキャプション、場所で検索..."
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
@@ -71,7 +84,7 @@ export function PhotosContent({ photos, isPremium = false }: PhotosContentProps)
       {filtered.length === 0 ? (
         <Card>
           <CardContent className="pt-6 text-center text-muted-foreground">
-            {filter ? "検索結果がありません" : "写真がまだありません"}
+            {filter ? "このページ内に検索結果がありません" : "写真がまだありません"}
           </CardContent>
         </Card>
       ) : (
@@ -79,13 +92,15 @@ export function PhotosContent({ photos, isPremium = false }: PhotosContentProps)
           {filtered.map((p) => (
             <div key={p.id} className="relative group">
               <div
-                className="aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer"
+                className="relative aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer"
                 onClick={() => setSelectedPhotoId(p.id)}
               >
-                <img
+                <Image
                   src={p.thumbnailUrl || p.imageUrl}
                   alt={p.caption || ""}
-                  className="w-full h-full object-cover"
+                  fill
+                  className="object-cover"
+                  unoptimized
                 />
               </div>
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors rounded-lg flex flex-col justify-between p-2 opacity-0 group-hover:opacity-100 pointer-events-none">
@@ -122,6 +137,13 @@ export function PhotosContent({ photos, isPremium = false }: PhotosContentProps)
           ))}
         </div>
       )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalItems={total}
+        pageSize={pageSize}
+        buildHref={(p) => (p === 1 ? baseHref : `${baseHref}?page=${p}`)}
+      />
 
       {/* Delete confirmation */}
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>

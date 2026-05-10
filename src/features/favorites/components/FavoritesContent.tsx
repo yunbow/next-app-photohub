@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Pagination } from "@/components/ui/pagination";
 import { deleteLike } from "@/features/photo/server/like-actions";
 import { toast } from "sonner";
-import Link from "next/link";
 
 type Like = {
   id: string; createdAt: Date;
@@ -17,7 +18,15 @@ type Like = {
   };
 };
 
-export function FavoritesContent({ likes }: { likes: Like[] }) {
+type Props = {
+  likes: Like[];
+  total: number;
+  currentPage: number;
+  pageSize: number;
+  baseHref: string;
+};
+
+export function FavoritesContent({ likes, total, currentPage, pageSize, baseHref }: Props) {
   const router = useRouter();
 
   const handleUnlike = async (photoId: string) => {
@@ -30,7 +39,7 @@ export function FavoritesContent({ likes }: { likes: Like[] }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">お気に入り</h1>
-        <p className="text-sm text-muted-foreground">{likes.length}枚</p>
+        <p className="text-sm text-muted-foreground">全 {total}枚</p>
       </div>
 
       {likes.length === 0 ? (
@@ -39,8 +48,8 @@ export function FavoritesContent({ likes }: { likes: Like[] }) {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {likes.map((l) => (
             <div key={l.id} className="relative group">
-              <div className="aspect-square rounded-lg overflow-hidden bg-muted">
-                <img src={l.photo.thumbnailUrl || l.photo.imageUrl} alt={l.photo.caption || ""} className="w-full h-full object-cover" />
+              <div className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                <Image src={l.photo.thumbnailUrl || l.photo.imageUrl} alt={l.photo.caption || ""} fill className="object-cover" unoptimized />
               </div>
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors rounded-lg flex flex-col justify-between p-2 opacity-0 group-hover:opacity-100">
                 <div className="flex justify-end">
@@ -59,6 +68,13 @@ export function FavoritesContent({ likes }: { likes: Like[] }) {
           ))}
         </div>
       )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalItems={total}
+        pageSize={pageSize}
+        buildHref={(p) => (p === 1 ? baseHref : `${baseHref}?page=${p}`)}
+      />
     </div>
   );
 }

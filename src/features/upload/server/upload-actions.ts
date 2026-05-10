@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import type { ActionResult } from "@/lib/types/action-result";
 import sharp from "sharp";
-import { writeFile, mkdir } from "fs/promises";
+import { mkdir } from "fs/promises";
 import { join } from "path";
 import { existsSync } from "fs";
 import { sanitize } from "@/lib/image/sanitize";

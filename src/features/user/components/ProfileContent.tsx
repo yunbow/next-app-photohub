@@ -31,7 +31,7 @@ function getImageUrl(src: string | null): string | undefined {
   return src;
 }
 
-export function ProfileContent({ user, isOwnProfile, currentUserId }: Props) {
+export function ProfileContent({ user, isOwnProfile, currentUserId: _currentUserId }: Props) {
   const { t } = useTranslations();
   const [isPending, startTransition] = useTransition();
   const [following, setFollowing] = useState(user.isFollowing);
@@ -102,14 +102,20 @@ export function ProfileContent({ user, isOwnProfile, currentUserId }: Props) {
             <p className="text-lg font-bold">{user._count.photos}</p>
             <p className="text-xs text-muted-foreground">投稿</p>
           </div>
-          <div className="text-center">
+          <Link
+            href={`/users/${user.id}/followers`}
+            className="text-center hover:opacity-80 transition-opacity"
+          >
             <p className="text-lg font-bold">{followerCount}</p>
             <p className="text-xs text-muted-foreground">フォロワー</p>
-          </div>
-          <div className="text-center">
+          </Link>
+          <Link
+            href={`/users/${user.id}/following`}
+            className="text-center hover:opacity-80 transition-opacity"
+          >
             <p className="text-lg font-bold">{user._count.following}</p>
             <p className="text-xs text-muted-foreground">フォロー</p>
-          </div>
+          </Link>
         </div>
 
         <div className="space-y-3">

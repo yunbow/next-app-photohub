@@ -122,7 +122,18 @@ export async function deleteFollow(followingId: string): Promise<ActionResult> {
   }
 }
 
-export async function getFollowers(userId: string) {
+type FollowUser = {
+  id: string;
+  name: string | null;
+  email: string;
+  image: string | null;
+  bio: string | null;
+};
+
+export async function getFollowers(
+  userId: string,
+  opts?: { limit?: number; offset?: number },
+): Promise<FollowUser[]> {
   try {
     const followers = await prisma.follow.findMany({
       where: { followingId: userId },
@@ -138,16 +149,30 @@ export async function getFollowers(userId: string) {
         },
       },
       orderBy: { createdAt: "desc" },
+      ...(opts?.limit !== undefined && { take: opts.limit }),
+      ...(opts?.offset !== undefined && { skip: opts.offset }),
     });
 
-    return followers.map((f: { follower: { id: string; name: string | null; email: string; image: string | null; bio: string | null } }) => f.follower);
+    return followers.map((f: { follower: FollowUser }) => f.follower);
   } catch (error) {
     logger.error({ error, userId }, "Failed to get followers");
     return [];
   }
 }
 
-export async function getFollowing(userId: string) {
+export async function countFollowers(userId: string): Promise<number> {
+  try {
+    return await prisma.follow.count({ where: { followingId: userId } });
+  } catch (error) {
+    logger.error({ error, userId }, "Failed to count followers");
+    return 0;
+  }
+}
+
+export async function getFollowing(
+  userId: string,
+  opts?: { limit?: number; offset?: number },
+): Promise<FollowUser[]> {
   try {
     const following = await prisma.follow.findMany({
       where: { followerId: userId },
@@ -163,12 +188,23 @@ export async function getFollowing(userId: string) {
         },
       },
       orderBy: { createdAt: "desc" },
+      ...(opts?.limit !== undefined && { take: opts.limit }),
+      ...(opts?.offset !== undefined && { skip: opts.offset }),
     });
 
-    return following.map((f: { following: { id: string; name: string | null; email: string; image: string | null; bio: string | null } }) => f.following);
+    return following.map((f: { following: FollowUser }) => f.following);
   } catch (error) {
     logger.error({ error, userId }, "Failed to get following");
     return [];
+  }
+}
+
+export async function countFollowing(userId: string): Promise<number> {
+  try {
+    return await prisma.follow.count({ where: { followerId: userId } });
+  } catch (error) {
+    logger.error({ error, userId }, "Failed to count following");
+    return 0;
   }
 }
 

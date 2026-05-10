@@ -3,6 +3,7 @@
 import { useState, useEffect, useTransition, useRef } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import Image from "next/image";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -50,13 +51,14 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
   const commentsEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!photoId) {
-      setPhoto(null);
+    if (!photoId) return;
+    const controller = new AbortController();
+    startTransition(() => {
+      setLoading(true);
       setCommentText("");
-      return;
-    }
-    setLoading(true);
+    });
     getPhotoDetail(photoId).then((data) => {
+      if (controller.signal.aborted) return;
       if (data) {
         setPhoto(data);
         setLiked(data.isLiked);
@@ -65,7 +67,8 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
       }
       setLoading(false);
     });
-  }, [photoId]);
+    return () => controller.abort();
+  }, [photoId, startTransition]);
 
   const handleLike = () => {
     if (!photo) return;
@@ -139,11 +142,13 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
           <div className="flex flex-col md:flex-row h-full overflow-hidden">
 
             {/* Photo */}
-            <div className="bg-black flex items-center justify-center shrink-0 h-[40%] md:h-auto md:flex-1">
-              <img
+            <div className="relative bg-black flex items-center justify-center shrink-0 h-[40%] md:h-auto md:flex-1">
+              <Image
                 src={photo.imageUrl}
                 alt={photo.caption || ""}
-                className="max-h-full max-w-full object-contain"
+                fill
+                className="object-contain"
+                unoptimized
               />
             </div>
 
@@ -218,7 +223,13 @@ export function PhotoDetailModal({ photoId, onClose }: Props) {
                           </Avatar>
                         </Link>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold truncate">{c.user.name ?? "Unknown"}</p>
+                          <Link
+                            href={`/users/${c.user.id}`}
+                            onClick={onClose}
+                            className="text-xs font-semibold truncate block hover:underline"
+                          >
+                            {c.user.name ?? "Unknown"}
+                          </Link>
                           <p className="text-sm break-words leading-relaxed">{c.content}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{formatDate(c.createdAt)}</p>
                         </div>

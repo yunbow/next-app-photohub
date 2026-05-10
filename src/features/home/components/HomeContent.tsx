@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Pagination } from "@/components/ui/pagination";
 import { PhotoDetailModal } from "@/features/photo/components/PhotoDetailModal";
 
 type Photo = {
@@ -19,10 +21,12 @@ function PhotoCard({ photo, onClick }: { photo: Photo; onClick: () => void }) {
       className="relative group aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer"
       onClick={onClick}
     >
-      <img
+      <Image
         src={photo.thumbnailUrl || photo.imageUrl}
         alt={photo.caption || ""}
-        className="w-full h-full object-cover"
+        fill
+        className="object-cover"
+        unoptimized
       />
 
       {/* Hover overlay */}
@@ -55,8 +59,26 @@ function PhotoCard({ photo, onClick }: { photo: Photo; onClick: () => void }) {
   );
 }
 
-export function HomeContent({ userName, photoCount, likeCount, recentPhotos, popularPhotos }: {
-  userName: string; photoCount: number; likeCount: number; recentPhotos: Photo[]; popularPhotos: Photo[];
+export function HomeContent({
+  userName,
+  photoCount,
+  likeCount,
+  recentPhotos,
+  recentTotal,
+  currentPage,
+  pageSize,
+  baseHref,
+  popularPhotos,
+}: {
+  userName: string;
+  photoCount: number;
+  likeCount: number;
+  recentPhotos: Photo[];
+  recentTotal: number;
+  currentPage: number;
+  pageSize: number;
+  baseHref: string;
+  popularPhotos: Photo[];
 }) {
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
 
@@ -90,16 +112,25 @@ export function HomeContent({ userName, photoCount, likeCount, recentPhotos, pop
 
       {recentPhotos.length > 0 && (
         <div>
-          <h2 className="text-lg font-semibold mb-3">新着写真</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold">新着写真</h2>
+            <p className="text-xs text-muted-foreground">全 {recentTotal}枚</p>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {recentPhotos.map((p) => (
               <PhotoCard key={p.id} photo={p} onClick={() => setSelectedPhotoId(p.id)} />
             ))}
           </div>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={recentTotal}
+            pageSize={pageSize}
+            buildHref={(p) => (p === 1 ? baseHref : `${baseHref}?page=${p}`)}
+          />
         </div>
       )}
 
-      {popularPhotos.length > 0 && (
+      {popularPhotos.length > 0 && currentPage === 1 && (
         <div>
           <h2 className="text-lg font-semibold mb-3">人気の写真</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

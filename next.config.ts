@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import withBundleAnalyzerFactory from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -46,8 +47,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Bundle Analyzer
-const withBundleAnalyzer = require("@next/bundle-analyzer")({
+const withBundleAnalyzer = withBundleAnalyzerFactory({
   enabled: process.env.ANALYZE === "true",
 });
 

@@ -329,31 +329,44 @@ export async function getPhotoDetail(photoId: string) {
   }
 }
 
-export async function getPhotos(params?: {
+type GetPhotosParams = {
   userId?: string;
   tagId?: string;
   visibility?: string;
   limit?: number;
   offset?: number;
-}) {
+};
+
+async function buildPhotoWhere(params?: GetPhotosParams) {
+  const session = await getSession();
+  return {
+    OR: [
+      { visibility: "public" },
+      ...(session?.user?.id ? [{ userId: session.user.id }] : []),
+    ],
+    ...(params?.userId && { userId: params.userId }),
+    ...(params?.tagId && {
+      tags: { some: { tagId: params.tagId } },
+    }),
+  };
+}
+
+export async function countPhotos(params?: GetPhotosParams): Promise<number> {
   try {
-    const session = await getSession();
+    const where = await buildPhotoWhere(params);
+    return await prisma.photo.count({ where });
+  } catch (error) {
+    logger.error({ error, params }, "Failed to count photos");
+    return 0;
+  }
+}
+
+export async function getPhotos(params?: GetPhotosParams) {
+  try {
+    const where = await buildPhotoWhere(params);
 
     const photos = await prisma.photo.findMany({
-      where: {
-        OR: [
-          { visibility: "public" },
-          ...(session?.user?.id ? [{ userId: session.user.id }] : []),
-        ],
-        ...(params?.userId && { userId: params.userId }),
-        ...(params?.tagId && {
-          tags: {
-            some: {
-              tagId: params.tagId,
-            },
-          },
-        }),
-      },
+      where,
       include: {
         user: {
           select: {

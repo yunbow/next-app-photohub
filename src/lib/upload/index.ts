@@ -1,7 +1,6 @@
 import sharp from "sharp";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
-import { env } from "@/lib/config/env";
 import { sanitize } from "@/lib/image/sanitize";
 
 export async function processAndSaveImage(

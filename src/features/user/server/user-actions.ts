@@ -68,6 +68,9 @@ export async function getUserById(id: string) {
         bio: true,
         website: true,
         createdAt: true,
+        subscription: {
+          select: { plan: true, status: true },
+        },
         _count: {
           select: {
             photos: true,

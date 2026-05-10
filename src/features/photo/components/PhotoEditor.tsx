@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Undo2, RotateCcw, Lock } from "lucide-react";
@@ -123,11 +124,13 @@ export function PhotoEditor({ imageUrl, onSave, isPremium = false }: PhotoEditor
 
       {/* Preview — 実際のサーバ画像ではなく元画像を CSS 加工してリアルタイム表示 */}
       <div className={`relative aspect-video w-full overflow-hidden rounded-lg bg-gray-100 ${!isPremium ? "opacity-40 pointer-events-none" : ""}`}>
-        <img
+        <Image
           src={imageUrl}
           alt="編集プレビュー"
-          className="h-full w-full object-contain transition-[filter,transform] duration-150"
+          fill
+          className="object-contain transition-[filter,transform] duration-150"
           style={previewStyle}
+          unoptimized
         />
       </div>
 

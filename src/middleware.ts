@@ -43,11 +43,24 @@ export async function middleware(request: NextRequest) {
   // CSP headers
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
+
+  // R2/MinIO の公開オリジンを img-src に許可する。
+  // 本番 (Cloudflare R2) は https なので 'https:' で既にカバーされるが、
+  // ローカル開発 (MinIO http://localhost:9000) のために明示が必要。
+  let r2Origin = "";
+  if (process.env.R2_PUBLIC_URL) {
+    try {
+      r2Origin = new URL(process.env.R2_PUBLIC_URL).origin;
+    } catch {
+      // 不正な URL は無視
+    }
+  }
+
   const cspHeader = `
     default-src 'self';
     script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https: 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""};
     style-src 'self' 'unsafe-inline';
-    img-src 'self' blob: data: https:;
+    img-src 'self' blob: data: https:${r2Origin ? ` ${r2Origin}` : ""};
     font-src 'self';
     object-src 'none';
     base-uri 'self';

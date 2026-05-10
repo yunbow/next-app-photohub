@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPhoto, updatePhoto, deletePhoto } from '@/features/photo/server/photo-actions'
 import { auth } from '@/lib/auth'

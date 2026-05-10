@@ -1,3 +1,12 @@
+// .env → .env.local の順でロード（後勝ち）。tsx は .env を自動ロードしないため明示する。
+for (const file of [".env", ".env.local"]) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    // ファイルが存在しない場合はスキップ
+  }
+}
+
 import { PrismaClient } from "@prisma/client";
 import { seedDev } from "./seeds/dev";
 import { seedProd } from "./seeds/prod";
